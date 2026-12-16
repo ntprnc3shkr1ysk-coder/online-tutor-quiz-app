@@ -5,7 +5,7 @@ const SUPABASE_URL = "https://gqdxveunrlkjpryabexd.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxZHh2ZXVucmxranByeWFiZXhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc3MDcxMTIsImV4cCI6MjA5MzI4MzExMn0.AudkiJsUAc6naoMeNJI0Qu4p8z8UXxRMf4YgR0gc3SQ";
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.9.0";
 const MAX_LOGS = 10000;
 const LOG_PAGE_SIZE = 1000;
 
@@ -20,6 +20,7 @@ const TEST_MODES = [
 ];
 
 const CHANGELOG = [
+  {version: "1.9.0", date: "2026-12-16", items: ["近畿大過去問の4択と語句整序の練習を追加"]},
   {
     version: "1.8.1",
     date: "2026-07-12",
@@ -440,7 +441,12 @@ function rowToQuestionInsert(row) {
 }
 
 function dbQuestionToAppQuestion(row) {
+  const isRearrange = row.question_type === "rearrange";
+  const tokens = isRearrange && Array.isArray(row.tokens)
+    ? row.tokens.filter((token) => typeof token === "string") : [];
   return {
+    questionType: isRearrange ? "rearrange" : "multiple_choice",
+    tokens,
     id: row.id,
     title: row.id,
     questionText: row.question,
@@ -643,7 +649,11 @@ function StudentQuizView({
   availableQuestionCount = 0,
   testResult = null,
   testPassRecords = [],
+  practiceSet = "all",
+  setPracticeSet = () => {},
 }) {
+  const [pickedTokens, setPickedTokens] = useState([]);
+  useEffect(() => { setPickedTokens([]); }, [currentQuestion]);
   const [showRecentWrongLogs, setShowRecentWrongLogs] = useState(false);
   const [recentWrongPage, setRecentWrongPage] = useState(0);
   const [showWrongByUnit, setShowWrongByUnit] = useState(false);
@@ -709,10 +719,18 @@ function StudentQuizView({
           </div>
         </div>
 
+        {!isTestMode && <div style={{ marginBottom: 16 }}>
+          <label style={styles.label}>練習する問題</label>
+          <select style={styles.input} value={practiceSet} disabled={Boolean(currentQuestion)} onChange={(e) => setPracticeSet(e.target.value)}>
+            <option value="all">すべて</option>
+            <option value="kinki_mc">近畿大学過去問：4択</option>
+            <option value="kinki_order">近畿大学過去問：並べ替え</option>
+          </select>
+        </div>}
         {!isTestMode ? (
           <div style={{ marginBottom: 16 }}>
             <label style={styles.label}>出題する単元</label>
-            <select style={styles.input} value={selectedUnit} onChange={(e) => setSelectedUnit(e.target.value)}>
+            <select style={styles.input} value={selectedUnit} disabled={Boolean(currentQuestion)} onChange={(e) => setSelectedUnit(e.target.value)}>
               <option value="all">すべての単元</option>
               {units.map((unit) => (
                 <option key={unit} value={unit}>{unit}</option>
@@ -779,11 +797,30 @@ function StudentQuizView({
               <span style={styles.badge}>{currentIndex + 1} / {quizQueue.length}</span>
             </div>
 
-            <div style={{ ...styles.card, background: "#ffffff", fontSize: 18, lineHeight: 1.7 }}>
+            <div style={{ ...styles.card, background: "#ffffff", fontSize: 18, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
               {currentQuestion.questionText}
             </div>
 
-            <div style={styles.grid2}>
+            {currentQuestion.questionType === "rearrange" ? (
+              <div>
+                <p>語句を順番に押して英文を完成させてください。</p>
+                <div style={{ ...styles.card, minHeight: 48 }}>
+                  {pickedTokens.map((index) => currentChoices[index]).join(" ") || "（ここに語句が並びます）"}
+                </div>
+                <div style={styles.row}>
+                  {currentChoices.map((token, index) => (
+                    <button key={index} style={styles.choiceButton} disabled={answered || pickedTokens.includes(index)}
+                      onClick={() => setPickedTokens((prev) => [...prev, index])}>{token}</button>
+                  ))}
+                </div>
+                {!answered && <div style={{ ...styles.row, marginTop: 12 }}>
+                  <button style={styles.button} onClick={() => setPickedTokens((prev) => prev.slice(0, -1))} disabled={!pickedTokens.length}>1語戻す</button>
+                  <button style={styles.button} onClick={() => setPickedTokens([])} disabled={!pickedTokens.length}>やり直す</button>
+                  <button style={styles.primaryButton} disabled={pickedTokens.length !== currentChoices.length}
+                    onClick={() => answerQuestion(pickedTokens.map((index) => currentChoices[index]).join(" "))}>解答する</button>
+                </div>}
+              </div>
+            ) : <div style={styles.grid2}>
               {currentChoices.map((choice) => {
                 const isSelected = selectedChoice === choice;
                 const isCorrect = choice === currentQuestion.correctAnswer;
@@ -796,7 +833,7 @@ function StudentQuizView({
                   </button>
                 );
               })}
-            </div>
+            </div>}
 
             {answered && (
               <div style={{ ...styles.card, marginTop: 16 }}>
@@ -932,6 +969,7 @@ export default function OnlineTutorQuizApp() {
   const [teacherTab, setTeacherTab] = useState("quiz");
   const [wrongAnswers, setWrongAnswers] = useState([]);
   const [selectedUnit, setSelectedUnit] = useState("all");
+  const [practiceSet, setPracticeSet] = useState("all");
   const [quizMode, setQuizMode] = useState("practice");
   const [testCorrectCount, setTestCorrectCount] = useState(0);
   const [testResult, setTestResult] = useState(null);
@@ -942,7 +980,7 @@ export default function OnlineTutorQuizApp() {
     setDbError("");
     const { data, error } = await supabase
       .from("questions")
-      .select("id, question, choice1, choice2, choice3, choice4, answer, unit, created_at")
+      .select("id, question, choice1, choice2, choice3, choice4, answer, unit, created_at, question_type, tokens")
       .order("id", { ascending: true });
 
     if (error) {
@@ -1045,7 +1083,13 @@ export default function OnlineTutorQuizApp() {
       .sort((a, b) => String(a.id).localeCompare(String(b.id), "ja", { numeric: true }));
   }, [questions, activeTestMode]);
 
-  const availableQuestionCount = activeTestMode ? testModeQuestions.length : filteredQuestions.length;
+  const practiceQuestions = useMemo(() => filteredQuestions.filter((q) => {
+    if (q.questionType === "rearrange" && !q.tokens.length) return false;
+    if (practiceSet === "kinki_mc") return /^K\d+A\d+-M\d+$/.test(q.id) && q.questionType !== "rearrange";
+    if (practiceSet === "kinki_order") return /^K\d+A\d+-R\d+$/.test(q.id);
+    return true;
+  }), [filteredQuestions, practiceSet]);
+  const availableQuestionCount = activeTestMode ? testModeQuestions.length : practiceQuestions.length;
 
   const wrongQuestionCounts = useMemo(() => {
     const countMap = {};
@@ -1115,14 +1159,14 @@ export default function OnlineTutorQuizApp() {
   }, [logs, questions]);
 
   const startQuiz = () => {
-    const queue = activeTestMode ? [...testModeQuestions] : shuffleArray(filteredQuestions);
+    const queue = activeTestMode ? [...testModeQuestions] : shuffleArray(practiceQuestions);
     setQuizQueue(queue);
     setCurrentIndex(0);
     setSelectedChoice("");
     setAnswered(false);
     setTestCorrectCount(0);
     setTestResult(null);
-    setCurrentChoices(queue[0] ? shuffleArray(queue[0].choices) : []);
+    setCurrentChoices(queue[0] ? shuffleArray(queue[0].questionType === "rearrange" ? queue[0].tokens : queue[0].choices) : []);
   };
 
   const stopQuiz = () => {
@@ -1194,7 +1238,7 @@ export default function OnlineTutorQuizApp() {
     setCurrentIndex(nextIndex);
     setSelectedChoice("");
     setAnswered(false);
-    setCurrentChoices(shuffleArray(quizQueue[nextIndex].choices));
+    setCurrentChoices(shuffleArray(quizQueue[nextIndex].questionType === "rearrange" ? quizQueue[nextIndex].tokens : quizQueue[nextIndex].choices));
   };
 
   const answerQuestion = async (choice) => {
@@ -1457,6 +1501,8 @@ const confirmMessage =
             units={units}
             selectedUnit={selectedUnit}
             setSelectedUnit={setSelectedUnit}
+            practiceSet={practiceSet}
+            setPracticeSet={(value) => { setPracticeSet(value); setSelectedUnit("all"); }}
             currentQuestion={currentQuestion}
             currentIndex={currentIndex}
             quizQueue={quizQueue}
@@ -1511,6 +1557,8 @@ const confirmMessage =
                 units={units}
                 selectedUnit={selectedUnit}
                 setSelectedUnit={setSelectedUnit}
+                practiceSet={practiceSet}
+                setPracticeSet={(value) => { setPracticeSet(value); setSelectedUnit("all"); }}
                 currentQuestion={currentQuestion}
                 currentIndex={currentIndex}
                 quizQueue={quizQueue}
@@ -1745,3 +1793,4 @@ const confirmMessage =
     </div>
   );
 }
+
