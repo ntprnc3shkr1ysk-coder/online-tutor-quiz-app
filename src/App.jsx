@@ -450,7 +450,7 @@ function dbQuestionToAppQuestion(row) {
     id: row.id,
     title: row.id,
     questionText: row.question,
-    choices: [row.choice1, row.choice2, row.choice3, row.choice4].map((choice) => String(choice || "").trim()),
+    choices: isRearrange ? tokens : [row.choice1, row.choice2, row.choice3, row.choice4].map((choice) => String(choice || "").trim()),
     correctAnswer: row.answer,
     explanation: "",
     unit: row.unit || "未分類",
