@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
+import PastExamView from "./PastExamView";
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = "https://gqdxveunrlkjpryabexd.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxZHh2ZXVucmxranByeWFiZXhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc3MDcxMTIsImV4cCI6MjA5MzI4MzExMn0.AudkiJsUAc6naoMeNJI0Qu4p8z8UXxRMf4YgR0gc3SQ";
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.9.1";
 const MAX_LOGS = 10000;
 const LOG_PAGE_SIZE = 1000;
 
@@ -448,6 +449,7 @@ function dbQuestionToAppQuestion(row) {
     correctAnswer: row.answer,
     explanation: "",
     unit: row.unit || "未分類",
+    examSet: row.exam_set || null,
     createdAt: row.created_at || "",
   };
 }
@@ -933,6 +935,7 @@ export default function OnlineTutorQuizApp() {
   const [wrongAnswers, setWrongAnswers] = useState([]);
   const [selectedUnit, setSelectedUnit] = useState("all");
   const [quizMode, setQuizMode] = useState("practice");
+  const [showPastExam, setShowPastExam] = useState(false);
   const [testCorrectCount, setTestCorrectCount] = useState(0);
   const [testResult, setTestResult] = useState(null);
   const [testPassRecords, setTestPassRecords] = useState([]);
@@ -942,7 +945,7 @@ export default function OnlineTutorQuizApp() {
     setDbError("");
     const { data, error } = await supabase
       .from("questions")
-      .select("id, question, choice1, choice2, choice3, choice4, answer, unit, created_at")
+      .select("id, question, choice1, choice2, choice3, choice4, answer, unit, created_at, exam_set")
       .order("id", { ascending: true });
 
     if (error) {
@@ -1024,12 +1027,13 @@ export default function OnlineTutorQuizApp() {
   }, [logs]);
 
   const units = useMemo(() => {
-    return Array.from(new Set(questions.map((question) => question.unit || "未分類"))).sort();
+    return Array.from(new Set(questions.filter(q=>!q.examSet).map((question) => question.unit || "未分類"))).sort();
   }, [questions]);
 
   const filteredQuestions = useMemo(() => {
-    if (selectedUnit === "all") return questions;
-    return questions.filter((question) => (question.unit || "未分類") === selectedUnit);
+    const regular = questions.filter(q=>!q.examSet);
+    if (selectedUnit === "all") return regular;
+    return regular.filter((question) => (question.unit || "未分類") === selectedUnit);
   }, [questions, selectedUnit]);
 
   const activeTestMode = useMemo(
@@ -1406,6 +1410,10 @@ const confirmMessage =
     fetchTestPassRecords();
   };
 
+  if (showPastExam) return <PastExamView supabase={supabase} logs={logs} isTeacher={isTeacher}
+    onLog={row=>setLogs(prev=>[row,...prev].slice(0,MAX_LOGS))}
+    onBack={()=>{setShowPastExam(false);refreshAll();}} />;
+
   return (
     <div style={styles.page}>
       <div style={styles.container}>
@@ -1416,6 +1424,7 @@ const confirmMessage =
             <p style={{ color: "#6b7280", marginTop: 4, fontSize: 13 }}>ver {APP_VERSION}</p>
           </div>
           <div style={styles.row}>
+            <button style={styles.primaryButton} onClick={()=>setShowPastExam(true)}>近畿大学 過去問モード</button>
             <button style={styles.button} onClick={refreshAll}>再読み込み</button>
             {isTeacher && (
               <button style={styles.button} onClick={() => setShowSavedQuestions((prev) => !prev)}>
@@ -1745,3 +1754,4 @@ const confirmMessage =
     </div>
   );
 }
+
