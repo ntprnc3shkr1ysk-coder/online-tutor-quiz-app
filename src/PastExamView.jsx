@@ -12,7 +12,8 @@ const shuffle = (items) => {
   return out;
 };
 const choicesOf = q => [q.choice1,q.choice2,q.choice3,q.choice4];
-const label = q => (q.exam_set === "2025A0125" ? "2025 前期A 1/25" : q.exam_set === "2025A0126" ? "2025 前期A 1/26" : q.exam_set) + " ・ " + q.exam_number;
+const examLabel = code => code.replace(/^(\d{4})([AB])0(\d)(\d\d)$/, "$1 前期$2 $3/$4");
+const label = q => examLabel(q.exam_set) + " ・ " + q.exam_number;
 const join = tokens => tokens.join(" ").replace(/\s+([,.;:!?])/g,"$1");
 
 export default function PastExamView({supabase, logs, onLog, onBack, isTeacher}) {
@@ -116,10 +117,10 @@ export default function PastExamView({supabase, logs, onLog, onBack, isTeacher})
         <h2>出題範囲</h2>
         <select style={field} value={scope} onChange={e=>setScope(e.target.value)}>
           <option value="all">全試験からランダム</option>
-          {sets.map(s=><option key={s} value={s}>{s.replace("2025A0125","2025 前期A 1/25").replace("2025A0126","2025 前期A 1/26")}</option>)}
+          {sets.map(s=><option key={s} value={s}>{examLabel(s)}</option>)}
           <option value="wrong">間違えた問題（{wrong.length}問）</option>
         </select>
-        {scope!=="wrong" && <button style={active} onClick={startScope} disabled={loading}>開始</button>}
+        {scope!=="wrong" && <button style={active} onClick={startScope} disabled={loading || !questions.some(x=>x.question_type===type && (scope==="all" || scope===x.exam_set))}>開始（{questions.filter(x=>x.question_type===type && (scope==="all" || scope===x.exam_set)).length}問）</button>}
       </section>
       {scope==="wrong" && <section style={box}><h2>間違えリスト</h2>
         {!wrong.length && <p>現在、間違えリストに問題はありません。</p>}
@@ -164,7 +165,7 @@ export default function PastExamView({supabase, logs, onLog, onBack, isTeacher})
           {!result && <button style={active} disabled={picked.length!==order.length} onClick={()=>submit("")}>答え合わせ</button>}
         </>}
       {result && <div style={{...box,marginTop:16,background:"#f4f7fb"}}>
-        <h2>{result.correct?"正解！":"不正解"}</h2><p><b>正解：</b>{q.answer}</p>
+        <h2>{result.correct?"正解！":"不正解"}</h2><p><b>正解：</b>{q.question_type==="rearrange" ? q.question.split("\n").at(-1).replace("____",q.answer) : q.answer}</p>
         <h3>考え方</h3><p>{q.explanation?.reason}</p>
         {q.question_type==="multiple_choice" && <><h3>選択肢の解説</h3>
           {choicesOf(q).map((c,i)=><p key={i}><b>{["ア","イ","ウ","エ"][i]}{c===q.answer?"（正解）":""}</b>：{q.explanation?.options?.[i]}</p>)}</>}
