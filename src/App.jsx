@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
+import PastExamView from "./PastExamView";
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = "https://gqdxveunrlkjpryabexd.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxZHh2ZXVucmxranByeWFiZXhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc3MDcxMTIsImV4cCI6MjA5MzI4MzExMn0.AudkiJsUAc6naoMeNJI0Qu4p8z8UXxRMf4YgR0gc3SQ";
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.9.1";
 const MAX_LOGS = 10000;
 const LOG_PAGE_SIZE = 1000;
 
@@ -20,6 +21,14 @@ const TEST_MODES = [
 ];
 
 const CHANGELOG = [
+  {
+    version: "1.9.1",
+    date: "2026-12-20",
+    items: [
+      "近畿大学の過去問を追加。試験日別または全日程からランダムに4択・並べ替えを練習できます。",
+      "過去問専用の間違えリスト、解説、先生用の試し解きと問題編集に対応しました。",
+    ],
+  },
   {
     version: "1.8.1",
     date: "2026-07-12",
@@ -413,6 +422,7 @@ function validateImportedRowDetailed(row, rowNumber = "?") {
   const reasons = [];
 
   if (!id) reasons.push("id（問題番号）が空です");
+  if (/^K(?:\d{2}[AB]\d{3,4}|NEW)-/i.test(id)) reasons.push("過去問のIDは過去問モードで管理してください");
   if (!question) reasons.push("question（問題文）が空です");
   choices.forEach((choice, index) => {
     if (!choice) reasons.push(`choice${index + 1} が空です`);
@@ -929,6 +939,17 @@ export default function OnlineTutorQuizApp() {
   const [showSavedQuestions, setShowSavedQuestions] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dbError, setDbError] = useState("");
+  const [showPastExam, setShowPastExam] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("practice") === "kindai"
+  );
+  function openPastExam(open) {
+    const url = new URL(window.location.href);
+    if (open) url.searchParams.set("practice", "kindai");
+    else url.searchParams.delete("practice");
+    window.history.replaceState(null, "", url);
+    setShowPastExam(open);
+    window.scrollTo(0, 0);
+  }
   const [teacherTab, setTeacherTab] = useState("quiz");
   const [wrongAnswers, setWrongAnswers] = useState([]);
   const [selectedUnit, setSelectedUnit] = useState("all");
@@ -943,6 +964,7 @@ export default function OnlineTutorQuizApp() {
     const { data, error } = await supabase
       .from("questions")
       .select("id, question, choice1, choice2, choice3, choice4, answer, unit, created_at")
+      .is("exam_set", null)
       .order("id", { ascending: true });
 
     if (error) {
@@ -963,6 +985,7 @@ export default function OnlineTutorQuizApp() {
       const { data, error } = await supabase
         .from("answer_logs")
         .select("id, question_id, selected_choice, correct_answer, is_correct, unit, answered_at")
+        .is("exam_set", null)
         .order("answered_at", { ascending: false })
         .range(start, end);
 
@@ -996,10 +1019,12 @@ export default function OnlineTutorQuizApp() {
   };
 
   useEffect(() => {
-    fetchQuestions();
-    fetchLogs();
-    fetchTestPassRecords();
-  }, [isTeacher]);
+    if (!showPastExam) {
+      fetchQuestions();
+      fetchLogs();
+      fetchTestPassRecords();
+    }
+  }, [isTeacher, showPastExam]);
 
   const currentQuestion = quizQueue[currentIndex];
   const testResults = useMemo(() => runSelfTests(), []);
@@ -1257,6 +1282,10 @@ export default function OnlineTutorQuizApp() {
     }
 
     const id = form.id.trim() || makeId();
+    if (/^K(?:\d{2}[AB]\d{3,4}|NEW)-/i.test(id)) {
+      setFormError("過去問のIDは過去問モードで管理してください");
+      return;
+    }
     const insertRow = {
       id,
       question: form.questionText.trim(),
@@ -1373,10 +1402,10 @@ const confirmMessage =
   };
 
   const resetAnswerLogs = async () => {
-    const ok = window.confirm("解答ログをすべて削除します。回答数・正解数・正答率もリセットされます。よろしいですか？");
+    const ok = window.confirm("通常練習とテストの解答ログを削除します。過去問の記録は残ります。よろしいですか？");
     if (!ok) return;
 
-    const { error } = await supabase.from("answer_logs").delete().not("id", "is", null);
+    const { error } = await supabase.from("answer_logs").delete().is("exam_set", null);
     if (error) {
       setDbError("解答ログのリセットに失敗しました: " + error.message);
       return;
@@ -1406,6 +1435,10 @@ const confirmMessage =
     fetchTestPassRecords();
   };
 
+  if (showPastExam) {
+    return <PastExamView supabase={supabase} isTeacher={isTeacher} onBack={() => openPastExam(false)} />;
+  }
+
   return (
     <div style={styles.page}>
       <div style={styles.container}>
@@ -1416,6 +1449,7 @@ const confirmMessage =
             <p style={{ color: "#6b7280", marginTop: 4, fontSize: 13 }}>ver {APP_VERSION}</p>
           </div>
           <div style={styles.row}>
+            <button style={styles.primaryButton} onClick={() => openPastExam(true)}>近畿大学 過去問モード</button>
             <button style={styles.button} onClick={refreshAll}>再読み込み</button>
             {isTeacher && (
               <button style={styles.button} onClick={() => setShowSavedQuestions((prev) => !prev)}>
