@@ -64,7 +64,7 @@ function QuestionEditor({questions, type, scope, onSave, onClose}) {
       const answer=draft.answer.trim().replace(/\s+/g," ");
       const tokens=isMC?[]:draft.words.split("\n").map(t=>t.trim().replace(/\s+/g," ")).filter(Boolean);
       const opts=choices(draft).map(c=>(c||"").trim().replace(/\s+/g," "));
-      const explanation={reason:draft.reason.trim(),grammar:draft.grammar.trim()};
+      const explanation={...draft.explanation,reason:draft.reason.trim(),grammar:draft.grammar.trim()};
       if (!exam_set || !exam_number || !answer || !explanation.reason || !explanation.grammar ||
           english.split("____").length!==2)
         throw Error("必須項目を入力し、英文の空所を ____ で1か所だけ示してください。");
@@ -127,9 +127,121 @@ function QuestionEditor({questions, type, scope, onSave, onClose}) {
   </section>;
 }
 
+const topics=["接続詞・前置詞","文型・使役・知覚","主語と動詞の一致","倒置・強調・省略","動名詞・不定詞","比較","数量・代名詞・冠詞","語法・熟語","関係詞","時制","受動態・分詞","仮定法・提案・助動詞","名詞節・間接疑問"];
+const topicMap={
+  "2025B0213":[0,1,2,3,4,5,6,6,7,8,8,12],
+  "2024B0211":[9,9,10,5,8,11,2,10,11,8,11,0],
+  "2024B0213":[8,12,4,8,0,11,6,6,10,3,7,5],
+  "2023A0129":[11,4,6,7,8,10,4,11,8,7,4,5],
+  "2025B0211":[4,0,5,0,8,11,5,8,1,1,7,6],
+  "2024A0128":[3,0,3,3,5,2,11,11,4,4,12,1],
+  "2023B0213":[4,8,11,3,1,11,1,8,1,3,12,8],
+  "2025A0126":[12,1,8,9,3,6,8,8,10,7,4,12],
+  "2025A0125":[9,10,9,4,9,0,8,4,0,3,4,1],
+  "2023B0211":[7,2,6,10,11,11,0,8,4,4,1,12]
+};
+function topicOf(q){
+  const i=q.question_type===MC?Number(q.exam_number)-13:8+"ABCD".indexOf(q.exam_number.slice(-1));
+  return topics[topicMap[q.exam_set]?.[i]]||"その他";
+}
+const limits={[MC]:3*60000/8,[ORDER]:8*60000/4};
+const names={correct:"正解",wrong:"誤答",unknown:"わからない",timeout:"時間切れ",unseen:"未回答"};
+const statusOf=r=>!r?"unseen":r.exam_outcome||(r.is_correct?"correct":"wrong");
+const elapsed=r=>r?.exam_elapsed_ms==null?"":(r.exam_elapsed_ms/1000).toFixed(1)+"秒";
+function stamp(raw){
+  if(!raw)return "日時不明";
+  const date=new Date(/Z|[+-]\d\d:\d\d$/.test(raw)?raw:raw+"Z");
+  return date.toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"});
+}
+function Report({questions,records,close,reload,isTeacher}) {
+  const [type,setType]=useState("");
+  const [tag,setTag]=useState("");
+  const [state,setState]=useState("");
+  const [exam,setExam]=useState("");
+  const [attempt,setAttempt]=useState("first");
+  const list=questions.filter(q=>(!type||q.question_type===type)&&(!exam||q.exam_set===exam))
+    .map(q=>{
+      const logs=records.get(q.id)||[];
+      return {q,logs,first:statusOf(logs.at(-1)),latest:statusOf(logs[0]),topic:topicOf(q)};
+    }).sort((a,b)=>b.q.exam_set.localeCompare(a.q.exam_set)||sortNumber(a.q,b.q));
+  const groups=[...new Set(list.map(x=>x.topic))].map(t=>{
+    const entries=list.filter(x=>x.topic===t && x.first!=="unseen");
+    const n=k=>entries.filter(x=>x.first===k).length;
+    return {t,total:entries.length,ok:n("correct"),wrong:n("wrong"),unknown:n("unknown"),timeout:n("timeout")};
+  }).sort((a,b)=>(b.total-b.ok)-(a.total-a.ok)||b.total-a.total);
+  const visible=list.filter(x=>(!tag||x.topic===tag)&&(!state||x[attempt]===state));
+  const n=k=>list.filter(x=>x.first===k).length;
+  return <section>
+    <div className="kRow"><h2>解答履歴・分野別分析</h2><button onClick={close}>戻る</button></div>
+    <div className="kRow"><p className="kHint">解き直しても初回の結果は残ります。</p><button onClick={reload}>最新に更新</button></div>
+    <label>形式<select value={type} onChange={e=>{setType(e.target.value);setTag("")}}>
+      <option value="">両方</option><option value={MC}>4択</option><option value={ORDER}>並べ替え</option>
+    </select></label>
+    <label>試験日<select value={exam} onChange={e=>{setExam(e.target.value);setTag("")}}>
+      <option value="">全日程</option>{[...new Set(questions.map(q=>q.exam_set))].sort().reverse().map(c=><option key={c} value={c}>{label(c)}</option>)}
+    </select></label>
+    <h2>初回の結果 ・ 解答済み {list.length-n("unseen")}問</h2>
+    <div className="kTotals">{Object.entries(names).map(([k,name])=><span key={k}>{name} <b>{n(k)}</b></span>)}</div>
+    <details open={isTeacher}><summary>分野別の初回結果</summary>
+      <p className="kHint">正解できなかった件数の多い順。未回答は集計外です。</p>
+      {groups.filter(g=>g.total).map(g=><div className="kStat" key={g.t}>
+        <b>{g.t}</b>　{g.total}問中 {g.ok}問正解<br/>
+        誤答 {g.wrong}　わからない {g.unknown}　時間切れ {g.timeout}
+      </div>)}
+    </details>
+    <h3>問題ごとの履歴</h3>
+    <select aria-label="分野" value={tag} onChange={e=>setTag(e.target.value)}>
+      <option value="">全分野</option>{groups.map(g=><option key={g.t}>{g.t}</option>)}
+    </select>
+    <div className="kTabs">
+      <select aria-label="対象の解答" value={attempt} onChange={e=>setAttempt(e.target.value)}><option value="first">初回</option><option value="latest">直近</option></select>
+      <select aria-label="判定" value={state} onChange={e=>setState(e.target.value)}>
+        <option value="">すべて</option>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+      </select>
+    </div>
+    <b>該当 {visible.length}問</b>
+    {visible.map(({q,logs,first,latest,topic})=><details key={q.id} className="kStat">
+      <summary>{title(q)} ・ {logs.length}回<br/>
+        <span>初回：{names[first]}　直近：{names[latest]}</span></summary>
+      {(isTeacher||logs.length>0) && <>
+        <b>{topic}</b><p style={{whiteSpace:"pre-wrap"}}>{q.question}</p>
+        <p>{q.question_type===MC?choices(q).map((c,i)=>kana[i]+" "+c).join("　"):q.tokens.join(" / ")}</p>
+      </>}
+      {logs.map((r,i)=><div className="kStat" key={r.id||i}>
+        <b>{logs.length-i}回目 ・ {names[statusOf(r)]}　{elapsed(r)}</b><br/>{stamp(r.answered_at)}
+        <br/>解答：{r.selected_choice||"―"}<br/>正解：{r.correct_answer||q.answer}
+      </div>)}
+    </details>)}
+  </section>;
+}
+
+function Timer({deadline,expire}) {
+  const [left,setLeft]=useState(()=>Math.max(0,deadline-Date.now()));
+  const callback=React.useRef(expire);
+  callback.current=expire;
+  useEffect(()=>{
+    function tick(){
+      const ms=Math.max(0,deadline-Date.now());
+      setLeft(ms);
+      if(!ms) callback.current();
+    }
+    const interval=setInterval(tick,100);
+    document.addEventListener("visibilitychange",tick);
+    tick();
+    return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",tick)};
+  },[deadline]);
+  return <div className="kTimer" role="timer" style={{color:left<=5000?"#a52d1d":"#1b55ae"}}>
+    残り {(Math.ceil(left/100)/10).toFixed(1)} 秒
+  </div>;
+}
+
 export default function PastExamView({supabase, onBack, isTeacher}) {
   const [questions,setQuestions]=useState([]);
-  const [latest,setLatest]=useState(new Map());
+  const [records,setRecords]=useState(new Map());
+  const [report,setReport]=useState(false);
+  const [firstPass,setFirstPass]=useState(false);
+  const [deadline,setDeadline]=useState(0);
+  const locked=React.useRef(false);
   const [type,setType]=useState(MC);
   const [scope,setScope]=useState("all");
   const [queue,setQueue]=useState([]);
@@ -155,7 +267,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
     setLoading(true); setError(""); setLogError("");
     const data=readPages(()=>supabase.from("questions").select("*")
       .not("exam_set","is",null).order("id"));
-    const history=readPages(()=>supabase.from("answer_logs").select("question_id,is_correct")
+    const history=readPages(()=>supabase.from("answer_logs").select("id,question_id,is_correct,selected_choice,correct_answer,exam_outcome,exam_elapsed_ms,answered_at")
       .not("exam_set","is",null).order("answered_at",{ascending:false}).order("id"));
     Promise.allSettled([data,history]).then(([rows,logs])=>{
       if (!current) return;
@@ -163,27 +275,34 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
       else setError("問題を読み込めませんでした。");
       if (logs.status==="fulfilled") {
         const map=new Map();
-        for (const row of logs.value) if (!map.has(row.question_id)) map.set(row.question_id,row.is_correct);
-        setLatest(map);
-      } else setLogError("間違えリストを読み込めませんでした。");
+        for(const row of logs.value){
+          if(!map.has(row.question_id)) map.set(row.question_id,[]);
+          map.get(row.question_id).push(row);
+        }
+        setRecords(map);
+      } else setLogError("履歴を読み込めませんでした。再読み込みしてください。");
       setLoading(false);
     });
     return ()=>{current=false;};
   },[supabase,retry]);
   const byType=useMemo(()=>questions.filter(item=>item.question_type===type),[questions,type]);
   const sets=[...new Set(byType.map(item=>item.exam_set))].sort().reverse();
-  const wrong=byType.filter(item=>latest.get(item.id)===false);
+  const wrong=byType.filter(item=>records.get(item.id)?.[0]?.is_correct===false);
   const items=scope==="all"?byType:byType.filter(item=>item.exam_set===scope).sort(sortNumber);
+  const unseen=questions.filter(item=>!records.has(item.id))
+    .sort((a,b)=>b.exam_set.localeCompare(a.exam_set)||sortNumber(a,b));
   const q=queue[index];
   const moveTop=()=>window.scrollTo(0,0);
   function resetQuestion(item) {
+    locked.current=false;
+    setDeadline(Date.now()+limits[item.question_type]);
     setPicked([]); setResult(null); setError(""); setNotice("");
     setOrder(item?.question_type===ORDER ? shuffle(item.tokens.map((t,i)=>({t,i}))) : []);
     moveTop();
   }
-  function start(list, randomMode=false, mistakesOnly=false) {
+  function start(list, randomMode=false, mistakesOnly=false, initial=false) {
     if (!list.length) return;
-    setRetryMode(mistakesOnly);
+    setFirstPass(initial); setRetryMode(mistakesOnly);
     setRandom(randomMode); setCompleted(0);
     setQueue(list); setIndex(0); setCount(0); setSummary(null); resetQuestion(list[0]);
   }
@@ -195,18 +314,24 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
     setSaving(true); setError("");
     try {
       const {error:e}=await supabase.from("answer_logs").insert(row);
-      if(e) throw e;
-      setLatest(prev=>new Map(prev).set(row.question_id,row.is_correct));
+      if(e && e.code!=="23505") throw e;
+      row={...row,answered_at:row.answered_at||new Date().toISOString()};
+      setRecords(prev=>new Map(prev).set(row.question_id,[row,...(prev.get(row.question_id)||[])]));
     } catch {
       setError("解答を保存できませんでした。通信状況をご確認ください。");
     } finally {setSaving(false);}
   }
-  function submit(choice) {
-    if (result||saving||!q) return;
-    const selected=type===ORDER ? join(picked.map(i=>q.tokens[i])) : choice;
-    const correct=selected===q.answer;
-    const row={question_id:q.id,selected_choice:selected,correct_answer:q.answer,
-      is_correct:correct,unit:q.unit,exam_set:q.exam_set};
+  function submit(choice,kind) {
+    if (result||saving||!q||locked.current) return;
+    locked.current=true;
+    const now=Date.now(), limit=limits[q.question_type];
+    const timeout=now>=deadline||kind==="timeout";
+    const selected=q.question_type===ORDER ? join(picked.map(i=>q.tokens[i])) : (timeout?"":choice);
+    const correct=!timeout&&!kind&&selected===q.answer;
+    const outcome=timeout?"timeout":kind|| (correct?"correct":"wrong");
+    const row={id:crypto.randomUUID(),question_id:q.id,selected_choice:selected,correct_answer:q.answer,
+      is_correct:correct,unit:q.unit,exam_set:q.exam_set,exam_outcome:outcome,
+      exam_elapsed_ms:timeout?limit:Math.max(0,limit+now-deadline)};
     setResult({selected,correct,row});
     if (correct) setCount(n=>n+1);
     if (!isTeacher) saveLog(row);
@@ -248,7 +373,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
     <style>{styles}</style>
     <main>
       <div className="kRow">
-        <button className="kBack" onClick={onBack} disabled={saving}>‹ 通常の練習に戻る</button>
+        <button className="kBack" onClick={onBack} disabled={saving||!!(result&&error)}>‹ 通常の練習に戻る</button>
         <span className="kTag">{caption}</span>
       </div>
       <h1>近畿大学 <span>過去問モード</span></h1>
@@ -259,7 +384,19 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
         <button onClick={()=>setRetry(n=>n+1)}>再読み込み</button>
       </section>}
       {notice && <p role="status">{notice}</p>}
-      {!loading && !error && !q && !summary && <>
+      {!loading && !error && !logError && report && <Report questions={questions} records={records}
+        isTeacher={isTeacher} close={()=>{setReport(false);moveTop();}} reload={()=>setRetry(n=>n+1)}/>}
+      {!loading && !error && !logError && !report && !q && !summary && <>
+        <section>
+          <div className="kRow"><h2>初回チャレンジ</h2><b>未回答 {unseen.length}問</b></div>
+          <p>4択は1問22.5秒、並べ替えは1文2分。時間切れと「わからない」も記録します。</p>
+          {!isTeacher && <button className="kPrimary kFull" disabled={!unseen.length}
+            onClick={()=>{setReview(false);setEditing(false);start(unseen,false,false,true);}}>
+            {unseen.length?(unseen.length===questions.length?"未回答の問題を始める":"未回答の続きから始める"):"全問解答済み"}
+          </button>}
+          <p className="kHint">{isTeacher?"生徒の初回結果を分野別に確認できます。":"全日程の未回答問題だけを試験日ごとに出題します。途中で終了しても続きから解けます。"}</p>
+          <button className="kFull" style={{marginTop:12}} onClick={()=>{setReport(true);moveTop();}}>解答履歴・分野別分析</button>
+        </section>
         <section>
           <h2>出題形式</h2>
           <div className="kTabs">
@@ -267,6 +404,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
               <button key={v} aria-pressed={v===type} onClick={()=>changeType(v)}>{t}
                 <small>{questions.filter(x=>x.question_type===v).length}問</small></button>)}
           </div>
+          <p className="kHint">{type===MC?"大問Ⅲ　3分 ÷ 8問 ＝ 1問22.5秒":"大問Ⅵ　8分 ÷ 4問 ＝ 1文2分"}</p>
           <h2>出題範囲</h2>
           <select aria-label="出題範囲" value={scope} onChange={e=>{setScope(e.target.value);setReview(false);setEditing(false);setNotice("");}}>
             <option value="all">全日程からランダム</option>
@@ -280,7 +418,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
         </section>
         {!logError && <section>
           <h2>間違えた問題モード</h2>
-          <p className="kHint">全日程の{type===MC?"4択":"並べ替え"}で、直近の解答が不正解の問題をランダムに復習します。{isTeacher?"先生の試し解きではリストは変わりません。":"正解した問題はリストから外れます。"}</p>
+          <p className="kHint">全日程の{type===MC?"4択":"並べ替え"}で、直近の解答が誤答・わからない・時間切れの問題をランダムに復習します。{isTeacher?"先生の試し解きではリストは変わりません。":"正解した問題はリストから外れます。"}</p>
           <button className="kFull kPrimary" style={{margin:"12px 0 6px"}} disabled={!wrong.length}
             onClick={()=>{setEditing(false);setReview(false);start(shuffle(wrong),false,true);}}>
             {wrong.length?"間違えた問題だけ解く":"復習する問題はありません"}
@@ -301,12 +439,16 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           <button className="kFull" onClick={()=>{setEditing(true);setReview(false);setNotice("");}}>問題管理を開く</button>)}
       </>}
       {q && <section>
+        <div className="kRow">
+          <b>{firstPass?"初回チャレンジ ・ ":""}{q.question_type===MC?"4択":"並べ替え"}</b>
+          {result?<b>所要時間 {elapsed(result.row)}</b>:<Timer key={deadline} deadline={deadline} expire={()=>submit("","timeout")}/>}
+        </div>
         <div className="kRow kMeta"><span>{title(q)}</span>{retryMode?<b>間違えた問題</b>:!random && <b>{index+1} / {queue.length}</b>}</div>
         {!random && !retryMode && <progress value={index+Number(!!result)} max={queue.length} aria-label="解答数" />}
-        {type===ORDER && <p>{q.question.split("\n").slice(0,-1).join(" ")}</p>}
-        <p className="kEn" lang="en">{left}<b className="kGap">{type===ORDER && picked.length?
+        {q.question_type===ORDER && <p>{q.question.split("\n").slice(0,-1).join(" ")}</p>}
+        <p className="kEn" lang="en">{left}<b className="kGap">{q.question_type===ORDER && picked.length?
           join(picked.map(i=>q.tokens[i]))+(picked.length<order.length?" ____":""):"____"}</b>{right}</p>
-        {type===MC ? <div className="kChoices">
+        {q.question_type===MC ? <div className="kChoices">
           {choices(q).map((c,i)=>
             <button key={i} disabled={!!result} onClick={()=>submit(c)}
               className={result?(c===q.answer?"kCorrect":c===result.selected?"kWrong":""):""}>
@@ -328,12 +470,14 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
             <button className="kPrimary" disabled={picked.length!==order.length} onClick={()=>submit("")}>答え合わせ</button>
           </div>
         </>}
+        {!result && <button className="kFull kEnd" onClick={()=>submit("","unknown")}>わからない</button>}
         {result && <div className="kSolution">
-          <h2 className={result.correct?"kOk":"kNo"} role="status">{result.correct?"正解！":"不正解"}</h2>
-          <h3>正解{type===MC?" ・ "+kana[choices(q).indexOf(q.answer)]+ "　"+q.answer:""}</h3>
+          <h2 className={result.correct?"kOk":"kNo"} role="status">{result.correct?"正解！":names[result.row.exam_outcome]}</h2>
+          <h3>正解{q.question_type===MC?" ・ "+kana[choices(q).indexOf(q.answer)]+ "　"+q.answer:""}</h3>
           <p className="kEn" lang="en">{left}<strong>{q.answer}</strong>{right}</p>
+          {q.explanation.translation && <p>{q.explanation.translation}</p>}
           <h3>考え方</h3><p>{q.explanation.reason}</p>
-          {type===MC ? <>
+          {q.question_type===MC ? <>
             <h3>選択肢の解説</h3>
             {choices(q).map((c,i)=><p className="kWhy" key={i}>
               <b className={c===q.answer?"kOk":c===result.selected?"kNo":""}>{kana[i]}　{c}{c===q.answer?"（正解）":c===result.selected?"（あなたの解答）":""}</b>
@@ -346,11 +490,11 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           <h3>文法のポイント</h3><p>{q.explanation.grammar}</p>
           {saving && <small>解答を保存中…</small>}
           {error && <div role="alert">{error}<button onClick={()=>saveLog(result.row)}>再保存</button></div>}
-          <button className="kPrimary kFull" disabled={saving} onClick={next}>
+          <button className="kPrimary kFull" disabled={saving||!!error} onClick={next}>
             {!random && index+1===queue.length?"結果を見る":"次の問題"}
           </button>
         </div>}
-        <button className="kFull kEnd" onClick={finish} disabled={saving}>ここで終了</button>
+        <button className="kFull kEnd" onClick={finish} disabled={saving||!!error}>ここで終了</button>
       </section>}
       {summary && <section>
         <h2>{summary.total===null||summary.answered===summary.total?"結果":"ここまでの結果"}</h2>
@@ -366,6 +510,12 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
 }
 
 const styles = `
+.kindai .kTimer{font-weight:700;font-variant-numeric:tabular-nums}
+.kindai .kTotals{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 20px}
+.kindai .kTotals span{padding:6px 10px;border-radius:8px;background:#edf4ff}
+.kindai .kStat{border-top:1px solid #dbe4f1;padding:12px 0;font-size:15px}
+.kindai summary{cursor:pointer;min-height:42px;color:#16498f}
+
 .kindai {background:#f5f7fb;min-height:100vh;margin:-8px;color:#182941;font:16px/1.65 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
 .kindai * {box-sizing:border-box}
 .kindai main {max-width:760px;padding:16px clamp(12px,4vw,32px) 44px;margin:auto}
