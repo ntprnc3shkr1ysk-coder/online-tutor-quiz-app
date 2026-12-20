@@ -1,10 +1,12 @@
--- 近畿大学 大問Ⅲ・Ⅵ 10日程
+-- 近畿大学 大問Ⅲ・Ⅵ 10日程。通常練習では questions と answer_logs の exam_set が null の行だけを使用。
 begin;
 alter table public.questions add column if not exists question_type text not null default 'multiple_choice';
 alter table public.questions add column if not exists tokens jsonb;
 alter table public.questions add column if not exists exam_set text;
 alter table public.questions add column if not exists exam_number text;
 alter table public.questions add column if not exists explanation jsonb;
+alter table public.answer_logs add column if not exists exam_set text;
+notify pgrst, 'reload schema';
 create temporary table past_exam_seed on commit drop as
 select * from jsonb_to_recordset($data$[
 {"id": "K25B0213-M13", "question": "The plan sounded good, ____ it did not work very well.", "answer": "yet", "exam_set": "2025B0213", "exam_number": "13", "unit": "近畿大 2025B0213｜文法", "tokens": [], "question_type": "multiple_choice", "choice1": "as", "choice2": "despite", "choice3": "otherwise", "choice4": "yet", "explanation": {"reason": "良さそうなのに機能しなかった。逆接で二つの節をつなぐ", "grammar": "yet は等位接続詞", "options": ["理由・時を示す", "後ろは名詞句", "さもなければ、という条件になる", "しかし"]}},
@@ -134,7 +136,7 @@ answer text, unit text, question_type text, tokens jsonb, exam_set text, exam_nu
 do $guard$
 begin
   if exists (select 1 from public.questions q join past_exam_seed s using(id)
-    where q.question is distinct from s.question and q.exam_set is distinct from s.exam_set) then
+    where q.question is distinct from s.question or q.exam_set is distinct from s.exam_set or q.answer is distinct from s.answer) then
     raise exception 'Past exam ID collision; review existing questions before importing';
   end if;
 end $guard$;
