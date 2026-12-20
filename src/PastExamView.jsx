@@ -235,6 +235,62 @@ function Timer({deadline,expire}) {
   </div>;
 }
 
+function WordBuilder({q,order,picked,setPicked,onSubmit}) {
+  const [groups,setGroups]=useState([]);
+  const [draft,setDraft]=useState(null);
+  const words=ids=>join(ids.map(i=>q.tokens[i]));
+  // Keep token identities even when the same word occurs twice.
+  const blocks=order.flatMap(({i})=>{
+    const group=groups.find(g=>g.includes(i));
+    return !group ? [[i]] : group[0]===i ? [group] : [];
+  });
+  const placed=picked.map(i=>blocks.find(b=>b[0]===i)).filter(Boolean);
+  const free=blocks.filter(b=>!picked.includes(b[0]));
+  const pending=draft?.flat() || [];
+  function save(){
+    setGroups([...groups.filter(g=>!pending.includes(g[0])),pending]);
+    setDraft(null);
+  }
+  function move(index,delta){
+    const next=placed.slice();
+    const [block]=next.splice(index,1);
+    next.splice(index+delta,0,block);
+    setPicked(next.flat());
+  }
+  return <>
+    <div className="kRow">
+      <h3>{draft?"塊の下書き":"語句を順に選択"}</h3>
+      {!draft && <button disabled={free.length<2} onClick={()=>setDraft([])}>塊を作る</button>}
+    </div>
+    {draft ? <div className="kDraft">
+      まとめたい語句を順にタップ（2つ以上）
+      <strong lang="en">{words(pending)||"____"}</strong>
+      <div className="kActions">
+        <button onClick={()=>setDraft(null)}>キャンセル</button>
+        <button disabled={!draft.length} onClick={()=>setDraft(draft.slice(0,-1))}>1つ戻す</button>
+        <button className="kPrimary" disabled={draft.length<2} onClick={save}>塊にする</button>
+      </div>
+    </div> : placed.length>0 && <div className="kWords">
+      {placed.map((b,i)=><span className="kUnit" key={b[0]}>
+        <button aria-label={words(b)+"を左へ"} disabled={!i} onClick={()=>move(i,-1)}>←</button>
+        <button aria-label={words(b)+"を選択肢に戻す"} onClick={()=>setPicked(picked.filter(x=>!b.includes(x)))}>{words(b)} ×</button>
+        <button aria-label={words(b)+"を右へ"} disabled={i===placed.length-1} onClick={()=>move(i,1)}>→</button>
+      </span>)}
+    </div>}
+    <div className="kWords">{blocks.map(b=>
+      <span className="kUnit" key={b[0]}>
+        <button className={b.length>1?"kLinked":""} disabled={picked.includes(b[0])||pending.includes(b[0])}
+          onClick={()=>draft?setDraft([...draft,b]):setPicked([...picked,...b])}>{words(b)}</button>
+        {b.length>1 && !draft && <button aria-label={words(b)+"を分ける"} onClick={()=>setGroups(groups.filter(g=>g!==b))}>分ける</button>}
+      </span>)}</div>
+    {!draft && <div className="kActions">
+      <button disabled={!picked.length} onClick={()=>setPicked(placed.slice(0,-1).flat())}>1つ戻す</button>
+      <button onClick={()=>setPicked([])} disabled={!picked.length}>やり直す</button>
+      <button className="kPrimary" disabled={picked.length!==order.length} onClick={onSubmit}>答え合わせ</button>
+    </div>}
+  </>;
+}
+
 export default function PastExamView({supabase, onBack, isTeacher}) {
   const [questions,setQuestions]=useState([]);
   const [records,setRecords]=useState(new Map());
@@ -456,20 +512,8 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
               {result && c===q.answer && <b> ✓</b>}
               {result && c===result.selected && !result.correct && <b> ×</b>}
             </button>)}
-        </div> : !result && <>
-          <div className="kRow"><h3>語句を順に選択</h3>
-            <button className="kBack" disabled={!picked.length} onClick={()=>setPicked(picked.slice(0,-1))}>1つ戻す</button>
-          </div>
-          <div className="kWords">{order.map(x=>
-            <button key={x.i} disabled={picked.includes(x.i)} onClick={()=>setPicked([...picked,x.i])}>
-              {x.t}
-            </button>)}
-          </div>
-          <div className="kActions">
-            <button onClick={()=>setPicked([])} disabled={!picked.length}>やり直す</button>
-            <button className="kPrimary" disabled={picked.length!==order.length} onClick={()=>submit("")}>答え合わせ</button>
-          </div>
-        </>}
+        </div> : !result && <WordBuilder key={q.id+":"+deadline} q={q} order={order}
+          picked={picked} setPicked={setPicked} onSubmit={()=>submit("")}/>}
         {!result && <button className="kFull kEnd" onClick={()=>submit("","unknown")}>わからない</button>}
         {result && <div className="kSolution">
           <h2 className={result.correct?"kOk":"kNo"} role="status">{result.correct?"正解！":names[result.row.exam_outcome]}</h2>
@@ -554,6 +598,13 @@ const styles = `
 .kindai .kChoices {display:grid;gap:9px}
 .kindai .kChoices button {text-align:left;min-height:50px;font-size:17px}
 .kindai .kChoices button span {font-size:14px;color:#526b8e;margin-right:8px}
+.kindai .kUnit {display:inline-flex;max-width:100%;gap:2px;align-items:stretch}
+.kindai .kUnit button {min-width:0;overflow-wrap:anywhere}
+.kindai .kUnit button:first-child:not(:only-child),.kindai .kUnit button:last-child {flex-shrink:0;max-width:100%}
+.kindai .kUnit button.kLinked,.kindai .kDraft {background:#e0f5ed;color:#145646}
+.kindai .kUnit button.kLinked:first-child {flex-shrink:1}
+.kindai .kDraft {padding:12px;margin:10px 0;border-radius:12px;font-size:14px}
+.kindai .kDraft strong {display:block;margin:12px 0;font-size:18px}
 .kindai .kWords {margin:6px 0 18px}
 .kindai .kWords button {background:#f2f6fd;padding:9px 12px}
 .kindai .kWords :disabled,.kindai .kActions :disabled,.kindai .kBack:disabled,.kindai .kPrimary:disabled {opacity:.48}
