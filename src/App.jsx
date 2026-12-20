@@ -22,6 +22,14 @@ const TEST_MODES = [
 
 const CHANGELOG = [
   {
+    version: "1.9.1",
+    date: "2026-12-20",
+    items: [
+      "近畿大学の過去問を追加。試験日別または全日程からランダムに4択・並べ替えを練習できます。",
+      "過去問専用の間違えリスト、解説、先生用の試し解きと問題編集に対応しました。",
+    ],
+  },
+  {
     version: "1.8.1",
     date: "2026-07-12",
     items: [
@@ -414,6 +422,7 @@ function validateImportedRowDetailed(row, rowNumber = "?") {
   const reasons = [];
 
   if (!id) reasons.push("id（問題番号）が空です");
+  if (/^K(?:\d{2}[AB]\d{3,4}|NEW)-/i.test(id)) reasons.push("過去問のIDは過去問モードで管理してください");
   if (!question) reasons.push("question（問題文）が空です");
   choices.forEach((choice, index) => {
     if (!choice) reasons.push(`choice${index + 1} が空です`);
@@ -449,7 +458,6 @@ function dbQuestionToAppQuestion(row) {
     correctAnswer: row.answer,
     explanation: "",
     unit: row.unit || "未分類",
-    examSet: row.exam_set || null,
     createdAt: row.created_at || "",
   };
 }
@@ -931,11 +939,21 @@ export default function OnlineTutorQuizApp() {
   const [showSavedQuestions, setShowSavedQuestions] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dbError, setDbError] = useState("");
+  const [showPastExam, setShowPastExam] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("practice") === "kindai"
+  );
+  function openPastExam(open) {
+    const url = new URL(window.location.href);
+    if (open) url.searchParams.set("practice", "kindai");
+    else url.searchParams.delete("practice");
+    window.history.replaceState(null, "", url);
+    setShowPastExam(open);
+    window.scrollTo(0, 0);
+  }
   const [teacherTab, setTeacherTab] = useState("quiz");
   const [wrongAnswers, setWrongAnswers] = useState([]);
   const [selectedUnit, setSelectedUnit] = useState("all");
   const [quizMode, setQuizMode] = useState("practice");
-  const [showPastExam, setShowPastExam] = useState(false);
   const [testCorrectCount, setTestCorrectCount] = useState(0);
   const [testResult, setTestResult] = useState(null);
   const [testPassRecords, setTestPassRecords] = useState([]);
@@ -945,7 +963,8 @@ export default function OnlineTutorQuizApp() {
     setDbError("");
     const { data, error } = await supabase
       .from("questions")
-      .select("id, question, choice1, choice2, choice3, choice4, answer, unit, created_at, exam_set")
+      .select("id, question, choice1, choice2, choice3, choice4, answer, unit, created_at")
+      .is("exam_set", null)
       .order("id", { ascending: true });
 
     if (error) {
@@ -966,6 +985,7 @@ export default function OnlineTutorQuizApp() {
       const { data, error } = await supabase
         .from("answer_logs")
         .select("id, question_id, selected_choice, correct_answer, is_correct, unit, answered_at")
+        .is("exam_set", null)
         .order("answered_at", { ascending: false })
         .range(start, end);
 
@@ -999,10 +1019,12 @@ export default function OnlineTutorQuizApp() {
   };
 
   useEffect(() => {
-    fetchQuestions();
-    fetchLogs();
-    fetchTestPassRecords();
-  }, [isTeacher]);
+    if (!showPastExam) {
+      fetchQuestions();
+      fetchLogs();
+      fetchTestPassRecords();
+    }
+  }, [isTeacher, showPastExam]);
 
   const currentQuestion = quizQueue[currentIndex];
   const testResults = useMemo(() => runSelfTests(), []);
@@ -1027,13 +1049,12 @@ export default function OnlineTutorQuizApp() {
   }, [logs]);
 
   const units = useMemo(() => {
-    return Array.from(new Set(questions.filter(q=>!q.examSet).map((question) => question.unit || "未分類"))).sort();
+    return Array.from(new Set(questions.map((question) => question.unit || "未分類"))).sort();
   }, [questions]);
 
   const filteredQuestions = useMemo(() => {
-    const regular = questions.filter(q=>!q.examSet);
-    if (selectedUnit === "all") return regular;
-    return regular.filter((question) => (question.unit || "未分類") === selectedUnit);
+    if (selectedUnit === "all") return questions;
+    return questions.filter((question) => (question.unit || "未分類") === selectedUnit);
   }, [questions, selectedUnit]);
 
   const activeTestMode = useMemo(
@@ -1261,6 +1282,10 @@ export default function OnlineTutorQuizApp() {
     }
 
     const id = form.id.trim() || makeId();
+    if (/^K(?:\d{2}[AB]\d{3,4}|NEW)-/i.test(id)) {
+      setFormError("過去問のIDは過去問モードで管理してください");
+      return;
+    }
     const insertRow = {
       id,
       question: form.questionText.trim(),
@@ -1377,10 +1402,10 @@ const confirmMessage =
   };
 
   const resetAnswerLogs = async () => {
-    const ok = window.confirm("解答ログをすべて削除します。回答数・正解数・正答率もリセットされます。よろしいですか？");
+    const ok = window.confirm("通常練習とテストの解答ログを削除します。過去問の記録は残ります。よろしいですか？");
     if (!ok) return;
 
-    const { error } = await supabase.from("answer_logs").delete().not("id", "is", null);
+    const { error } = await supabase.from("answer_logs").delete().is("exam_set", null);
     if (error) {
       setDbError("解答ログのリセットに失敗しました: " + error.message);
       return;
@@ -1410,9 +1435,9 @@ const confirmMessage =
     fetchTestPassRecords();
   };
 
-  if (showPastExam) return <PastExamView supabase={supabase} logs={logs} isTeacher={isTeacher}
-    onLog={row=>setLogs(prev=>[row,...prev].slice(0,MAX_LOGS))}
-    onBack={()=>{setShowPastExam(false);refreshAll();}} />;
+  if (showPastExam) {
+    return <PastExamView supabase={supabase} isTeacher={isTeacher} onBack={() => openPastExam(false)} />;
+  }
 
   return (
     <div style={styles.page}>
@@ -1424,7 +1449,7 @@ const confirmMessage =
             <p style={{ color: "#6b7280", marginTop: 4, fontSize: 13 }}>ver {APP_VERSION}</p>
           </div>
           <div style={styles.row}>
-            <button style={styles.primaryButton} onClick={()=>setShowPastExam(true)}>近畿大学 過去問モード</button>
+            <button style={styles.primaryButton} onClick={() => openPastExam(true)}>近畿大学 過去問モード</button>
             <button style={styles.button} onClick={refreshAll}>再読み込み</button>
             {isTeacher && (
               <button style={styles.button} onClick={() => setShowSavedQuestions((prev) => !prev)}>
@@ -1754,4 +1779,3 @@ const confirmMessage =
     </div>
   );
 }
-
