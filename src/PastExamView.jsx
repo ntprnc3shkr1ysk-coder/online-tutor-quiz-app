@@ -148,6 +148,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
   const [notice,setNotice]=useState("");
   const [retry,setRetry]=useState(0);
   const [review,setReview]=useState(false);
+  const [retryMode,setRetryMode]=useState(false);
   const [logError,setLogError]=useState("");
   useEffect(()=>{
     let current=true;
@@ -180,8 +181,9 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
     setOrder(item?.question_type===ORDER ? shuffle(item.tokens.map((t,i)=>({t,i}))) : []);
     moveTop();
   }
-  function start(list, randomMode=false) {
+  function start(list, randomMode=false, mistakesOnly=false) {
     if (!list.length) return;
+    setRetryMode(mistakesOnly);
     setRandom(randomMode); setCompleted(0);
     setQueue(list); setIndex(0); setCount(0); setSummary(null); resetQuestion(list[0]);
   }
@@ -212,7 +214,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
   function finish() {
     const answered=completed+index+Number(!!result);
     setQueue([]); setResult(null); setError("");
-    if(answered) setSummary({correct:count,answered,total:random?null:queue.length});
+    if(answered) setSummary({correct:count,answered,total:random||retryMode?null:queue.length});
     moveTop();
   }
   function next() {
@@ -277,11 +279,17 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           <p className="kHint">{scope==="all"?"1問から、好きなだけ。いつでも終了できます。":"試験の問題番号順に出題します。途中で終了できます。"}</p>
         </section>
         {!logError && <section>
+          <h2>間違えた問題モード</h2>
+          <p className="kHint">全日程の{type===MC?"4択":"並べ替え"}で、直近の解答が不正解の問題をランダムに復習します。{isTeacher?"先生の試し解きではリストは変わりません。":"正解した問題はリストから外れます。"}</p>
+          <button className="kFull kPrimary" style={{margin:"12px 0 6px"}} disabled={!wrong.length}
+            onClick={()=>{setEditing(false);setReview(false);start(shuffle(wrong),false,true);}}>
+            {wrong.length?"間違えた問題だけ解く":"復習する問題はありません"}
+          </button>
           <button className="kRow kLink" aria-expanded={review} onClick={()=>{setReview(!review);setEditing(false);}}>
             <strong>間違えリスト</strong><span>{wrong.length}問　{review?"閉じる":"見る"}</span>
           </button>
           {review && <div>
-            <p className="kHint">{wrong.length?"選択中の形式で、最後に間違えた問題です。正解するとリストから外れます。":"この形式で復習が必要な問題はありません。"}</p>
+            {wrong.length>0 && <p className="kHint">下から1問ずつ選んで解くこともできます。</p>}
             {wrong.map(item=><div key={item.id} className="kRow kReview">
               <span>{title(item)}</span><button onClick={()=>start([item])}>1問解く</button>
             </div>)}
@@ -293,8 +301,8 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           <button className="kFull" onClick={()=>{setEditing(true);setReview(false);setNotice("");}}>問題管理を開く</button>)}
       </>}
       {q && <section>
-        <div className="kRow kMeta"><span>{title(q)}</span>{!random && <b>{index+1} / {queue.length}</b>}</div>
-        {!random && <progress value={index+Number(!!result)} max={queue.length} aria-label="解答数" />}
+        <div className="kRow kMeta"><span>{title(q)}</span>{retryMode?<b>間違えた問題</b>:!random && <b>{index+1} / {queue.length}</b>}</div>
+        {!random && !retryMode && <progress value={index+Number(!!result)} max={queue.length} aria-label="解答数" />}
         {type===ORDER && <p>{q.question.split("\n").slice(0,-1).join(" ")}</p>}
         <p className="kEn" lang="en">{left}<b className="kGap">{type===ORDER && picked.length?
           join(picked.map(i=>q.tokens[i]))+(picked.length<order.length?" ____":""):"____"}</b>{right}</p>
@@ -347,6 +355,9 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
       {summary && <section>
         <h2>{summary.total===null||summary.answered===summary.total?"結果":"ここまでの結果"}</h2>
         <p className="kScore">正解 {summary.correct} / {summary.answered} 問</p>
+        {retryMode && !isTeacher && (wrong.length
+          ? <button className="kFull kPrimary" style={{marginBottom:12}} onClick={()=>start(shuffle(wrong),false,true)}>残った問題を解く（{wrong.length}問）</button>
+          : <p>この形式の間違えた問題はすべて復習できました。</p>)}
         <button className="kPrimary kFull" onClick={()=>setSummary(null)}>
           {review?"間違えリストへ":"範囲選択へ"}</button>
       </section>}
