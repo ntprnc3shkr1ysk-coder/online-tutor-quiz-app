@@ -133,6 +133,8 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
   const [type,setType]=useState(MC);
   const [scope,setScope]=useState("all");
   const [queue,setQueue]=useState([]);
+  const [random,setRandom]=useState(false);
+  const [completed,setCompleted]=useState(0);
   const [index,setIndex]=useState(0);
   const [picked,setPicked]=useState([]);
   const [order,setOrder]=useState([]);
@@ -178,8 +180,9 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
     setOrder(item?.question_type===ORDER ? shuffle(item.tokens.map((t,i)=>({t,i}))) : []);
     moveTop();
   }
-  function start(list) {
+  function start(list, randomMode=false) {
     if (!list.length) return;
+    setRandom(randomMode); setCompleted(0);
     setQueue(list); setIndex(0); setCount(0); setSummary(null); resetQuestion(list[0]);
   }
   function changeType(t) {
@@ -207,13 +210,23 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
     if (!isTeacher) saveLog(row);
   }
   function finish() {
-    const answered=index+Number(!!result);
+    const answered=completed+index+Number(!!result);
     setQueue([]); setResult(null); setError("");
-    if(answered) setSummary({correct:count,answered,total:queue.length});
+    if(answered) setSummary({correct:count,answered,total:random?null:queue.length});
     moveTop();
   }
   function next() {
-    if (index+1>=queue.length) return finish();
+    if (index+1>=queue.length) {
+      if (!random) return finish();
+      const batch=shuffle(queue);
+      if (batch.length>1 && batch[0].id===q.id) {
+        const j=1+Math.floor(Math.random()*(batch.length-1));
+        [batch[0],batch[j]]=[batch[j],batch[0]];
+      }
+      setCompleted(n=>n+queue.length);
+      setQueue(batch); setIndex(0); resetQuestion(batch[0]);
+      return;
+    }
     setIndex(index+1); resetQuestion(queue[index+1]);
   }
   async function saveQuestion(row,existing) {
@@ -258,8 +271,10 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
             {sets.map(code=><option key={code} value={code}>{label(code)}</option>)}
           </select>
           <button className="kPrimary kFull" disabled={!items.length}
-            onClick={()=>start(scope==="all"?shuffle(items):items)}>開始（{items.length}問）</button>
-          <p className="kHint">{scope==="all"?"全"+sets.length+"日程から重複なしで出題します。":"試験の問題番号順に出題します。"}途中で終了できます。</p>
+            onClick={()=>scope==="all"?start(shuffle(items),true):start(items)}>
+            {scope==="all"?"ランダムに始める":"開始（"+items.length+"問）"}
+          </button>
+          <p className="kHint">{scope==="all"?"1問から、好きなだけ。いつでも終了できます。":"試験の問題番号順に出題します。途中で終了できます。"}</p>
         </section>
         {!logError && <section>
           <button className="kRow kLink" aria-expanded={review} onClick={()=>{setReview(!review);setEditing(false);}}>
@@ -278,8 +293,8 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           <button className="kFull" onClick={()=>{setEditing(true);setReview(false);setNotice("");}}>問題管理を開く</button>)}
       </>}
       {q && <section>
-        <div className="kRow kMeta"><span>{title(q)}</span><b>{index+1} / {queue.length}</b></div>
-        <progress value={index+Number(!!result)} max={queue.length} aria-label="解答数" />
+        <div className="kRow kMeta"><span>{title(q)}</span>{!random && <b>{index+1} / {queue.length}</b>}</div>
+        {!random && <progress value={index+Number(!!result)} max={queue.length} aria-label="解答数" />}
         {type===ORDER && <p>{q.question.split("\n").slice(0,-1).join(" ")}</p>}
         <p className="kEn" lang="en">{left}<b className="kGap">{type===ORDER && picked.length?
           join(picked.map(i=>q.tokens[i]))+(picked.length<order.length?" ____":""):"____"}</b>{right}</p>
@@ -324,13 +339,13 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           {saving && <small>解答を保存中…</small>}
           {error && <div role="alert">{error}<button onClick={()=>saveLog(result.row)}>再保存</button></div>}
           <button className="kPrimary kFull" disabled={saving} onClick={next}>
-            {index+1===queue.length?"結果を見る":"次の問題"}
+            {!random && index+1===queue.length?"結果を見る":"次の問題"}
           </button>
         </div>}
         <button className="kFull kEnd" onClick={finish} disabled={saving}>ここで終了</button>
       </section>}
       {summary && <section>
-        <h2>{summary.answered===summary.total?"結果":"ここまでの結果"}</h2>
+        <h2>{summary.total===null||summary.answered===summary.total?"結果":"ここまでの結果"}</h2>
         <p className="kScore">正解 {summary.correct} / {summary.answered} 問</p>
         <button className="kPrimary kFull" onClick={()=>setSummary(null)}>
           {review?"間違えリストへ":"範囲選択へ"}</button>
