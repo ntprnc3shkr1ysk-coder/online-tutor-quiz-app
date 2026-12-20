@@ -144,7 +144,7 @@ function topicOf(q){
   const i=q.question_type===MC?Number(q.exam_number)-13:8+"ABCD".indexOf(q.exam_number.slice(-1));
   return topics[topicMap[q.exam_set]?.[i]]||"その他";
 }
-const limits={[MC]:3*60000/8,[ORDER]:8*60000/4};
+const limits={[MC]:5*60000/8,[ORDER]:5*60000/4};
 const names={correct:"正解",wrong:"誤答",unknown:"わからない",timeout:"時間切れ",unseen:"未回答"};
 const statusOf=r=>!r?"unseen":r.exam_outcome||(r.is_correct?"correct":"wrong");
 const elapsed=r=>r?.exam_elapsed_ms==null?"":(r.exam_elapsed_ms/1000).toFixed(1)+"秒";
@@ -445,7 +445,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
       {!loading && !error && !logError && !report && !q && !summary && <>
         <section>
           <div className="kRow"><h2>初回チャレンジ</h2><b>未回答 {unseen.length}問</b></div>
-          <p>4択は1問22.5秒、並べ替えは1文2分。時間切れと「わからない」も記録します。</p>
+          <p>4択は1問37.5秒、並べ替えは1文75秒。時間切れと「わからない」も記録します。</p>
           {!isTeacher && <button className="kPrimary kFull" disabled={!unseen.length}
             onClick={()=>{setReview(false);setEditing(false);start(unseen,false,false,true);}}>
             {unseen.length?(unseen.length===questions.length?"未回答の問題を始める":"未回答の続きから始める"):"全問解答済み"}
@@ -460,7 +460,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
               <button key={v} aria-pressed={v===type} onClick={()=>changeType(v)}>{t}
                 <small>{questions.filter(x=>x.question_type===v).length}問</small></button>)}
           </div>
-          <p className="kHint">{type===MC?"大問Ⅲ　3分 ÷ 8問 ＝ 1問22.5秒":"大問Ⅵ　8分 ÷ 4問 ＝ 1文2分"}</p>
+          <p className="kHint">{type===MC?"大問Ⅲ　5分 ÷ 8問 ＝ 1問37.5秒":"大問Ⅵ　5分 ÷ 4問 ＝ 1文75秒"}</p>
           <h2>出題範囲</h2>
           <select aria-label="出題範囲" value={scope} onChange={e=>{setScope(e.target.value);setReview(false);setEditing(false);setNotice("");}}>
             <option value="all">全日程からランダム</option>
