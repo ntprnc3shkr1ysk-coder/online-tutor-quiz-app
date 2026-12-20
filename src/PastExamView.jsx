@@ -1,180 +1,393 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-const box = {border:"1px solid #dbe2ea", borderRadius:12, padding:16, marginBottom:14, background:"#fff"};
-const button = {border:"1px solid #aab7c8", borderRadius:8, padding:"9px 14px", margin:4, cursor:"pointer", background:"#f5f8fc", color:"#17243a"};
-const active = {...button, background:"#2458a6", color:"#fff"};
-const field = {width:"100%", boxSizing:"border-box", padding:9, margin:"5px 0 12px", border:"1px solid #aab7c8", borderRadius:6};
-const shuffle = (items) => {
-  const out = [...items];
-  for (let i=out.length-1;i>0;i--) {
-    const j=Math.floor(Math.random()*(i+1)); [out[i],out[j]]=[out[j],out[i]];
-  }
-  return out;
-};
-const choicesOf = q => [q.choice1,q.choice2,q.choice3,q.choice4];
-const examLabel = code => code.replace(/^(\d{4})([AB])0(\d)(\d\d)$/, "$1 前期$2 $3/$4");
-const label = q => examLabel(q.exam_set) + " ・ " + q.exam_number;
-const join = tokens => tokens.join(" ").replace(/\s+([,.;:!?])/g,"$1");
+const MC = "multiple_choice";
+const ORDER = "rearrange";
+const kana = ["ア", "イ", "ウ", "エ"];
+const choices = q => [q.choice1, q.choice2, q.choice3, q.choice4];
+const label = code => code.replace(/^(\d{4})([AB])0(\d)(\d\d)$/, "$1年度 前期$2　$3月$4日");
+const sortNumber = (a,b) => a.exam_number.localeCompare(b.exam_number, "ja", {numeric:true});
+const join = tokens => tokens.join(" ").replace(/\s+([,.;:!?])/g, "$1");
+const prompt = q => q.question.split("\n").at(-1).replace(/\s+/g," ").replace(/ ([,.;:!?])/g,"$1");
+const title = q => label(q.exam_set) + " ・ " + (q.question_type === MC ? "問" : "") + q.exam_number;
 
-export default function PastExamView({supabase, logs, onLog, onBack, isTeacher}) {
+function shuffle(items) {
+  const list = [...items];
+  for (let i=list.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [list[i],list[j]] = [list[j],list[i]];
+  }
+  return list;
+}
+
+// Each question uses six chunks; multiword chunks must stay together.
+function fits(tokens, answer) {
+  if (!tokens.length) return !answer;
+  return tokens.some((t,i) => (answer === t || answer.startsWith(t+" ")) &&
+    fits(tokens.filter((_,j) => j !== i), answer.slice(t.length).trim()));
+}
+
+async function readPages(makeQuery) {
+  const rows = [];
+  for (let from=0;;from+=500) {
+    const {data,error} = await makeQuery().range(from, from+499);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 500) return rows;
+  }
+}
+
+function QuestionEditor({questions, type, scope, onSave, onClose}) {
+  const [draft,setDraft] = useState(null);
+  const [error,setError] = useState("");
+  const [saving,setSaving] = useState(false);
+  const isMC = draft?.question_type === MC;
+  function begin(q) {
+    setError("");
+    const d = q || {exam_set:scope==="all"?"":scope, exam_number:"", question_type:type,
+      question:"", answer:"", tokens:[], explanation:{}};
+    setDraft({...d, question:d.question.split("\n").at(-1), japanese:d.question.split("\n").slice(0,-1).join(""),
+      words:d.tokens.join("\n"), reason:d.explanation.reason||"", grammar:d.explanation.grammar||"",
+      chunks:d.explanation.chunks||"", options:d.explanation.options||["","","",""]});
+  }
+  function input(key, text, rows=1, hint="") {
+    const props={required:true, value:draft[key]||"", placeholder:hint,
+      onChange:e=>setDraft({...draft,[key]:e.target.value})};
+    return <label>{text}{rows>1?<textarea {...props} rows={rows}/>:<input {...props}/>}</label>;
+  }
+  async function save(e) {
+    e.preventDefault();
+    if (saving) return;
+    setError("");
+    try {
+      const exam_set=draft.exam_set.trim(), exam_number=draft.exam_number.trim();
+      const english=draft.question.trim().replace(/\s+/g," ");
+      const answer=draft.answer.trim().replace(/\s+/g," ");
+      const tokens=isMC?[]:draft.words.split("\n").map(t=>t.trim().replace(/\s+/g," ")).filter(Boolean);
+      const opts=choices(draft).map(c=>(c||"").trim().replace(/\s+/g," "));
+      const explanation={reason:draft.reason.trim(),grammar:draft.grammar.trim()};
+      if (!exam_set || !exam_number || !answer || !explanation.reason || !explanation.grammar ||
+          english.split("____").length!==2)
+        throw Error("必須項目を入力し、英文の空所を ____ で1か所だけ示してください。");
+      if (questions.some(q=>q.id!==draft.id && q.exam_set===exam_set && q.exam_number===exam_number && q.question_type===draft.question_type))
+        throw Error("その試験日と問題番号はすでに登録されています。");
+      if (isMC) {
+        explanation.options=draft.options.map(o=>o.trim());
+        if (!opts.every(Boolean)||new Set(opts).size!==4||!opts.includes(answer)||!explanation.options.every(Boolean))
+          throw Error("異なる4つの選択肢、正解、各選択肢の解説を確認してください。");
+      } else {
+        explanation.chunks=draft.chunks.trim();
+        if (!draft.japanese.trim()||!explanation.chunks||tokens.length!==6||!fits(tokens,answer))
+          throw Error("日本語とまとまりを入力し、正解が語群の6つを1回ずつ使う並びか確認してください。");
+      }
+      const row={id:draft.id||"KNEW-"+crypto.randomUUID(),question_type:draft.question_type, exam_set, exam_number,
+        question:isMC?english:draft.japanese.trim().replace(/\n/g,"")+"\n"+english,
+        answer,tokens,explanation,unit:draft.unit||"近畿大 "+exam_set+(isMC?"｜文法":"｜並べ替え")};
+      opts.forEach((c,i)=>{row["choice"+(i+1)]=isMC?c:null;});
+      setSaving(true);
+      await onSave(row,!!draft.id);
+      setDraft(null);
+    } catch(err) { setError(err.message); } finally { setSaving(false); }
+  }
+  return <section>
+    <div className="kRow"><h2>問題管理 ・ {type===MC?"4択":"並べ替え"}</h2>
+      <button disabled={saving} onClick={onClose}>閉じる</button></div>
+    {!draft ? <>
+      <label>編集する問題<select defaultValue="" onChange={e=>begin(questions.find(q=>q.id===e.target.value))}>
+        <option value="" disabled>問題を選択</option>
+        {questions.filter(q=>q.question_type===type && (scope==="all"||q.exam_set===scope))
+          .sort((a,b)=>b.exam_set.localeCompare(a.exam_set)||sortNumber(a,b)).map(q=>
+          <option key={q.id} value={q.id}>{title(q)}　{q.question.slice(0,22)}…</option>)}
+      </select></label>
+      <button onClick={()=>begin(null)}>＋ 新規登録</button>
+    </> : <form onSubmit={save}>
+      <fieldset disabled={saving}>
+        {input("exam_set","試験コード",1,"例：2025B0213")}
+        {input("exam_number","問題番号",1,isMC?"例：13":"例：Ⅵ-A")}
+        {!isMC && input("japanese","日本語",2)}
+        {input("question","英文（空所は ____ ）",3)}
+        {isMC?kana.map((k,i)=><div key={k}>
+          {input("choice"+(i+1),"選択肢 "+k)}
+          <label>{k} の解説<textarea rows={2} value={draft.options[i]||""} required
+            onChange={e=>setDraft({...draft,options:draft.options.map((o,j)=>i===j?e.target.value:o)})}/></label>
+        </div>):input("words","語群（1行に1つ、全6行）",6)}
+        {isMC?<label>正解<select required value={draft.answer} onChange={e=>setDraft({...draft,answer:e.target.value})}>
+          <option value="">選択してください</option>
+          {choices(draft).map((c,i)=><option key={i} value={c||""}>{kana[i]}　{c}</option>)}
+        </select></label>:input("answer","正しい並び（空所に入る部分）",2)}
+        {!isMC && input("chunks","意識するまとまり",2)}
+        {input("reason","考え方",3)}
+        {input("grammar","文法のポイント",3)}
+        {error && <p role="alert">{error}</p>}
+        <div className="kActions">
+          <button className="kPrimary" type="submit">{saving?"保存中…":"保存"}</button>
+          <button type="button" onClick={()=>setDraft(null)}>キャンセル</button>
+        </div>
+      </fieldset>
+    </form>}
+  </section>;
+}
+
+export default function PastExamView({supabase, onBack, isTeacher}) {
   const [questions,setQuestions]=useState([]);
-  const [type,setType]=useState("multiple_choice");
+  const [latest,setLatest]=useState(new Map());
+  const [type,setType]=useState(MC);
   const [scope,setScope]=useState("all");
   const [queue,setQueue]=useState([]);
   const [index,setIndex]=useState(0);
   const [picked,setPicked]=useState([]);
   const [order,setOrder]=useState([]);
   const [result,setResult]=useState(null);
-  const [done,setDone]=useState(false);
+  const [summary,setSummary]=useState(null);
   const [count,setCount]=useState(0);
-  const [total,setTotal]=useState(0);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
   const [editing,setEditing]=useState(false);
-  const [draft,setDraft]=useState(null);
   const [saving,setSaving]=useState(false);
-  async function load() {
-    setLoading(true); setError("");
-    let rows=[];
-    for(let start=0;;start+=500) {
-      const {data,error:e}=await supabase.from("questions").select("*").not("exam_set","is",null).order("id").range(start,start+499);
-      if(e) {setError("問題を読み込めませんでした: "+e.message);break;}
-      rows.push(...(data||[])); if((data||[]).length<500) break;
-    }
-    setQuestions(rows); setLoading(false);
-  }
-  useEffect(()=>{load();},[]);
-  const sets=useMemo(()=>[...new Set(questions.map(q=>q.exam_set))].sort(),[questions]);
-  const latest=useMemo(()=>{
-    const map=new Map();
-    [...logs].sort((a,b)=>new Date(b.answered_at)-new Date(a.answered_at)).forEach(l=>{
-      if(!map.has(l.question_id)) map.set(l.question_id,l);
-    }); return map;
-  },[logs]);
-  const wrong=questions.filter(q=>latest.get(q.id)?.is_correct===false && q.question_type===type);
+  const [notice,setNotice]=useState("");
+  const [retry,setRetry]=useState(0);
+  const [review,setReview]=useState(false);
+  const [logError,setLogError]=useState("");
+  useEffect(()=>{
+    let current=true;
+    setLoading(true); setError(""); setLogError("");
+    const data=readPages(()=>supabase.from("questions").select("*")
+      .not("exam_set","is",null).order("id"));
+    const history=readPages(()=>supabase.from("answer_logs").select("question_id,is_correct")
+      .not("exam_set","is",null).order("answered_at",{ascending:false}).order("id"));
+    Promise.allSettled([data,history]).then(([rows,logs])=>{
+      if (!current) return;
+      if (rows.status==="fulfilled") setQuestions(rows.value);
+      else setError("問題を読み込めませんでした。");
+      if (logs.status==="fulfilled") {
+        const map=new Map();
+        for (const row of logs.value) if (!map.has(row.question_id)) map.set(row.question_id,row.is_correct);
+        setLatest(map);
+      } else setLogError("間違えリストを読み込めませんでした。");
+      setLoading(false);
+    });
+    return ()=>{current=false;};
+  },[supabase,retry]);
+  const byType=useMemo(()=>questions.filter(item=>item.question_type===type),[questions,type]);
+  const sets=[...new Set(byType.map(item=>item.exam_set))].sort().reverse();
+  const wrong=byType.filter(item=>latest.get(item.id)===false);
+  const items=scope==="all"?byType:byType.filter(item=>item.exam_set===scope).sort(sortNumber);
   const q=queue[index];
+  const moveTop=()=>window.scrollTo(0,0);
   function resetQuestion(item) {
-    setPicked([]); setResult(null);
-    setOrder(item?.question_type==="rearrange" ? shuffle((item.tokens||[]).map((t,i)=>({t,i}))) : []);
+    setPicked([]); setResult(null); setError(""); setNotice("");
+    setOrder(item?.question_type===ORDER ? shuffle(item.tokens.map((t,i)=>({t,i}))) : []);
+    moveTop();
   }
-  function start(items) {
-    if(!items.length) return;
-    setQueue(items);setTotal(items.length);setIndex(0);setCount(0);setDone(false);setError("");resetQuestion(items[0]);
+  function start(list) {
+    if (!list.length) return;
+    setQueue(list); setIndex(0); setCount(0); setSummary(null); resetQuestion(list[0]);
   }
-  function startScope() {
-    if(scope==="wrong") return;
-    const items=questions.filter(q=>q.question_type===type && (scope==="all" || q.exam_set===scope));
-    if(scope==="all") start(shuffle(items));
-    else start(items.sort((a,b)=>String(a.exam_number).localeCompare(String(b.exam_number),undefined,{numeric:true})));
+  function changeType(t) {
+    setType(t); setReview(false); setEditing(false); setNotice("");
+    if (scope!=="all"&&!questions.some(x=>x.exam_set===scope&&x.question_type===t)) setScope("all");
   }
-  async function submit(choice) {
-    if(result || !q) return;
-    const selected=type==="rearrange" ? join(picked.map(i=>order.find(x=>x.i===i).t)) : choice;
-    const correct=type==="rearrange"
-      ? selected===q.answer && picked.length===order.length : selected===q.answer;
-    setResult({selected,correct}); if(correct) setCount(n=>n+1);
-    const row={question_id:q.id,selected_choice:selected,correct_answer:q.answer,is_correct:correct,unit:q.unit};
-    const {data,error:e}=await supabase.from("answer_logs").insert([row]).select().single();
-    if(e) setError("解答履歴を保存できませんでした: "+e.message);
-    else onLog(data);
+  async function saveLog(row) {
+    setSaving(true); setError("");
+    try {
+      const {error:e}=await supabase.from("answer_logs").insert(row);
+      if(e) throw e;
+      setLatest(prev=>new Map(prev).set(row.question_id,row.is_correct));
+    } catch {
+      setError("解答を保存できませんでした。通信状況をご確認ください。");
+    } finally {setSaving(false);}
+  }
+  function submit(choice) {
+    if (result||saving||!q) return;
+    const selected=type===ORDER ? join(picked.map(i=>q.tokens[i])) : choice;
+    const correct=selected===q.answer;
+    const row={question_id:q.id,selected_choice:selected,correct_answer:q.answer,
+      is_correct:correct,unit:q.unit,exam_set:q.exam_set};
+    setResult({selected,correct,row});
+    if (correct) setCount(n=>n+1);
+    if (!isTeacher) saveLog(row);
+  }
+  function finish() {
+    const answered=index+Number(!!result);
+    setQueue([]); setResult(null); setError("");
+    if(answered) setSummary({correct:count,answered,total:queue.length});
+    moveTop();
   }
   function next() {
-    if(index+1>=queue.length) {setDone(true);setQueue([]);return;}
-    setIndex(index+1);resetQuestion(queue[index+1]);
+    if (index+1>=queue.length) return finish();
+    setIndex(index+1); resetQuestion(queue[index+1]);
   }
-  function stop() {setQueue([]);setDone(false);setResult(null);setError("");}
-  function newDraft(item) {
-    setDraft(item ? {...item, tokens:JSON.stringify(item.tokens||[]), explanation:JSON.stringify(item.explanation||{},null,2)} :
-      {id:"KNEW-"+crypto.randomUUID(),exam_set:"",exam_number:"",question_type:type,question:"",choice1:"",choice2:"",choice3:"",choice4:"",answer:"",unit:"近畿大 過去問",tokens:"[]",explanation:'{\n  "reason": "",\n  "grammar": "",\n  "options": []\n}'});
-    setError("");
+  async function saveQuestion(row,existing) {
+    const req=existing?
+      supabase.from("questions").update(row).eq("id",row.id).not("exam_set","is",null):
+      supabase.from("questions").insert(row);
+    const {data,error:e}=await req.select().single();
+    if (e) throw Error("保存できませんでした。入力欄と通信状況をご確認ください。");
+    setQuestions(prev=>[...prev.filter(item=>item.id!==data.id),data]);
+    setNotice(title(data)+" を保存しました。"); setScope(data.exam_set);
+    setEditing(false); moveTop();
   }
-  async function saveDraft(e) {
-    e.preventDefault();
-    try {
-      const row={...draft,tokens:JSON.parse(draft.tokens),explanation:JSON.parse(draft.explanation)};
-      if(!row.exam_set || !row.exam_number || !row.question || !row.answer || !row.explanation.reason || !row.explanation.grammar)
-        throw Error("試験名、番号、問題、正解、解説、文法を入力してください。");
-      if(row.question_type==="multiple_choice" && (!choicesOf(row).every(Boolean) || new Set(choicesOf(row)).size!==4 || !choicesOf(row).includes(row.answer) || row.explanation.options?.length!==4))
-        throw Error("異なる4選択肢、正解と一致する選択肢、4つの選択肢解説が必要です。");
-      if(row.question_type==="rearrange" && (!Array.isArray(row.tokens) || !row.tokens.length || !row.explanation.chunks?.length))
-        throw Error("語句の配列とまとまりの解説が必要です。");
-      delete row.created_at;
-      setSaving(true);
-      const {error:e}=await supabase.from("questions").upsert(row,{onConflict:"id"});
-      if(e) throw Error(e.message);
-      setDraft(null); await load();
-    } catch(e) {setError(e.message);} finally {setSaving(false);}
-  }
-  return <main style={{maxWidth:920,margin:"auto",padding:16,color:"#17243a"}}>
-    <button style={button} onClick={onBack}>通常の練習に戻る</button>
-    <h1>近畿大学 過去問モード</h1>
-    {error && <p role="alert" style={{color:"#a11"}}>{error}</p>}
-    {loading && <p>読み込み中…</p>}
-    {!q && !done && <>
-      <section style={box}>
-        <h2>出題形式</h2>
-        {[["multiple_choice","4択"],["rearrange","並べ替え"]].map(([v,t])=><button key={v} style={type===v?active:button} onClick={()=>{setType(v);setScope("all");}}>{t}</button>)}
-        <h2>出題範囲</h2>
-        <select style={field} value={scope} onChange={e=>setScope(e.target.value)}>
-          <option value="all">全試験からランダム</option>
-          {sets.map(s=><option key={s} value={s}>{examLabel(s)}</option>)}
-          <option value="wrong">間違えた問題（{wrong.length}問）</option>
-        </select>
-        {scope!=="wrong" && <button style={active} onClick={startScope} disabled={loading || !questions.some(x=>x.question_type===type && (scope==="all" || scope===x.exam_set))}>開始（{questions.filter(x=>x.question_type===type && (scope==="all" || scope===x.exam_set)).length}問）</button>}
-      </section>
-      {scope==="wrong" && <section style={box}><h2>間違えリスト</h2>
-        {!wrong.length && <p>現在、間違えリストに問題はありません。</p>}
-        {wrong.map(item=><div key={item.id} style={{borderTop:"1px solid #ddd",padding:8}}>
-          {label(item)} <button style={button} onClick={()=>start([item])}>1問解く</button>
-        </div>)}
+  const en=q?prompt(q):"";
+  const [left,right]=en.split("____");
+  const caption=isTeacher?"先生用・試し解き":"生徒用";
+  return <div className="kindai">
+    <style>{styles}</style>
+    <main>
+      <div className="kRow">
+        <button className="kBack" onClick={onBack} disabled={saving}>‹ 通常の練習に戻る</button>
+        <span className="kTag">{caption}</span>
+      </div>
+      <h1>近畿大学 <span>過去問モード</span></h1>
+      {isTeacher && <p className="kHint">試し解きの結果は生徒の履歴や間違えリストに残りません。</p>}
+      {loading && <section role="status">読み込み中…</section>}
+      {!q && (error||logError) && <section>
+        <p role="alert">{error||logError}</p>
+        <button onClick={()=>setRetry(n=>n+1)}>再読み込み</button>
       </section>}
-      {isTeacher && <section style={box}>
-        <button style={button} onClick={()=>{setEditing(!editing);setDraft(null);}}>問題管理を{editing?"閉じる":"開く"}</button>
-        {editing && <>
-          <button style={button} onClick={()=>newDraft(null)}>新規登録</button>
-          <select style={field} value="" onChange={e=>newDraft(questions.find(x=>x.id===e.target.value))}>
-            <option value="" disabled>編集する問題を選択</option>
-            {questions.map(x=><option key={x.id} value={x.id}>{label(x)}</option>)}
+      {notice && <p role="status">{notice}</p>}
+      {!loading && !error && !q && !summary && <>
+        <section>
+          <h2>出題形式</h2>
+          <div className="kTabs">
+            {[[MC,"4択"],[ORDER,"並べ替え"]].map(([v,t])=>
+              <button key={v} aria-pressed={v===type} onClick={()=>changeType(v)}>{t}
+                <small>{questions.filter(x=>x.question_type===v).length}問</small></button>)}
+          </div>
+          <h2>出題範囲</h2>
+          <select aria-label="出題範囲" value={scope} onChange={e=>{setScope(e.target.value);setReview(false);setEditing(false);setNotice("");}}>
+            <option value="all">全日程からランダム</option>
+            {sets.map(code=><option key={code} value={code}>{label(code)}</option>)}
           </select>
-          {draft && <form onSubmit={saveDraft}>
-            {["exam_set","exam_number","unit","question","choice1","choice2","choice3","choice4","answer","tokens","explanation"].map(k=>
-              <label key={k} style={{display:"block"}}>{({exam_set:"試験コード",exam_number:"問題番号",unit:"分類",question:"問題文",answer:"正解",tokens:"並べ替え語句（JSON配列）",explanation:"解説（JSON：reason / grammar / options または chunks）"})[k]||k}
-                <textarea style={field} rows={k==="question"||k==="explanation"?5:1} value={draft[k]||""} onChange={e=>setDraft({...draft,[k]:e.target.value})}/>
-              </label>)}
-            <select style={field} value={draft.question_type} onChange={e=>setDraft({...draft,question_type:e.target.value})}>
-              <option value="multiple_choice">4択</option><option value="rearrange">並べ替え</option>
-            </select>
-            <button style={active} disabled={saving}>保存</button>
-          </form>}
+          <button className="kPrimary kFull" disabled={!items.length}
+            onClick={()=>start(scope==="all"?shuffle(items):items)}>開始（{items.length}問）</button>
+          <p className="kHint">{scope==="all"?"全"+sets.length+"日程から重複なしで出題します。":"試験の問題番号順に出題します。"}途中で終了できます。</p>
+        </section>
+        {!logError && <section>
+          <button className="kRow kLink" aria-expanded={review} onClick={()=>{setReview(!review);setEditing(false);}}>
+            <strong>間違えリスト</strong><span>{wrong.length}問　{review?"閉じる":"見る"}</span>
+          </button>
+          {review && <div>
+            <p className="kHint">{wrong.length?"選択中の形式で、最後に間違えた問題です。正解するとリストから外れます。":"この形式で復習が必要な問題はありません。"}</p>
+            {wrong.map(item=><div key={item.id} className="kRow kReview">
+              <span>{title(item)}</span><button onClick={()=>start([item])}>1問解く</button>
+            </div>)}
+          </div>}
+        </section>}
+        {isTeacher && (editing ?
+          <QuestionEditor questions={questions} type={type} scope={scope}
+            onSave={saveQuestion} onClose={()=>setEditing(false)}/> :
+          <button className="kFull" onClick={()=>{setEditing(true);setReview(false);setNotice("");}}>問題管理を開く</button>)}
+      </>}
+      {q && <section>
+        <div className="kRow kMeta"><span>{title(q)}</span><b>{index+1} / {queue.length}</b></div>
+        <progress value={index+Number(!!result)} max={queue.length} aria-label="解答数" />
+        {type===ORDER && <p>{q.question.split("\n").slice(0,-1).join(" ")}</p>}
+        <p className="kEn" lang="en">{left}<b className="kGap">{type===ORDER && picked.length?
+          join(picked.map(i=>q.tokens[i]))+(picked.length<order.length?" ____":""):"____"}</b>{right}</p>
+        {type===MC ? <div className="kChoices">
+          {choices(q).map((c,i)=>
+            <button key={i} disabled={!!result} onClick={()=>submit(c)}
+              className={result?(c===q.answer?"kCorrect":c===result.selected?"kWrong":""):""}>
+              <span>{kana[i]}</span> {c}
+              {result && c===q.answer && <b> ✓</b>}
+              {result && c===result.selected && !result.correct && <b> ×</b>}
+            </button>)}
+        </div> : !result && <>
+          <div className="kRow"><h3>語句を順に選択</h3>
+            <button className="kBack" disabled={!picked.length} onClick={()=>setPicked(picked.slice(0,-1))}>1つ戻す</button>
+          </div>
+          <div className="kWords">{order.map(x=>
+            <button key={x.i} disabled={picked.includes(x.i)} onClick={()=>setPicked([...picked,x.i])}>
+              {x.t}
+            </button>)}
+          </div>
+          <div className="kActions">
+            <button onClick={()=>setPicked([])} disabled={!picked.length}>やり直す</button>
+            <button className="kPrimary" disabled={picked.length!==order.length} onClick={()=>submit("")}>答え合わせ</button>
+          </div>
         </>}
+        {result && <div className="kSolution">
+          <h2 className={result.correct?"kOk":"kNo"} role="status">{result.correct?"正解！":"不正解"}</h2>
+          <h3>正解{type===MC?" ・ "+kana[choices(q).indexOf(q.answer)]+ "　"+q.answer:""}</h3>
+          <p className="kEn" lang="en">{left}<strong>{q.answer}</strong>{right}</p>
+          <h3>考え方</h3><p>{q.explanation.reason}</p>
+          {type===MC ? <>
+            <h3>選択肢の解説</h3>
+            {choices(q).map((c,i)=><p className="kWhy" key={i}>
+              <b className={c===q.answer?"kOk":c===result.selected?"kNo":""}>{kana[i]}　{c}{c===q.answer?"（正解）":c===result.selected?"（あなたの解答）":""}</b>
+              <br/>{q.explanation.options[i]}</p>)}
+          </>:<>
+            <h3>意識するまとまり</h3>
+            <p className="kChunks">{q.explanation.chunks.split(/\s*\/\s*/).map((part,i)=>
+              <span key={i}>{part}</span>)}</p>
+          </>}
+          <h3>文法のポイント</h3><p>{q.explanation.grammar}</p>
+          {saving && <small>解答を保存中…</small>}
+          {error && <div role="alert">{error}<button onClick={()=>saveLog(result.row)}>再保存</button></div>}
+          <button className="kPrimary kFull" disabled={saving} onClick={next}>
+            {index+1===queue.length?"結果を見る":"次の問題"}
+          </button>
+        </div>}
+        <button className="kFull kEnd" onClick={finish} disabled={saving}>ここで終了</button>
       </section>}
-    </>}
-    {q && <section style={box}>
-      <p>{label(q)}　{index+1} / {queue.length}</p>
-      <div style={{whiteSpace:"pre-wrap",lineHeight:1.7}}>{q.question}</div>
-      {q.question_type==="multiple_choice" ?
-        choicesOf(q).map((c,i)=><div key={i}><button style={{...button,width:"98%",textAlign:"left",whiteSpace:"normal",
-          ...(result && c===q.answer?{background:"#d9f5df"}:{}),
-          ...(result && c===result.selected && !result.correct?{background:"#ffe0df"}:{})}}
-          disabled={!!result} onClick={()=>submit(c)}>{["ア","イ","ウ","エ"][i]}　{c}</button></div>)
-        : <>
-          <h3>組み立てた語句</h3>
-          <div>{picked.map(i=><button key={i} style={active} disabled={!!result} onClick={()=>setPicked(picked.filter(j=>j!==i))}>{order.find(x=>x.i===i).t} ×</button>)}</div>
-          <h3>語句を順に選択</h3>
-          <div>{order.map(x=><button key={x.i} style={button} disabled={!!result||picked.includes(x.i)} onClick={()=>setPicked([...picked,x.i])}>{x.t}</button>)}</div>
-          {!result && <button style={active} disabled={picked.length!==order.length} onClick={()=>submit("")}>答え合わせ</button>}
-        </>}
-      {result && <div style={{...box,marginTop:16,background:"#f4f7fb"}}>
-        <h2>{result.correct?"正解！":"不正解"}</h2><p><b>正解：</b>{q.question_type==="rearrange" ? q.question.split("\n").at(-1).replace("____",q.answer) : q.answer}</p>
-        <h3>考え方</h3><p>{q.explanation?.reason}</p>
-        {q.question_type==="multiple_choice" && <><h3>選択肢の解説</h3>
-          {choicesOf(q).map((c,i)=><p key={i}><b>{["ア","イ","ウ","エ"][i]}{c===q.answer?"（正解）":""}</b>：{q.explanation?.options?.[i]}</p>)}</>}
-        {q.question_type==="rearrange" && <><h3>意識するまとまり</h3><p>{q.explanation?.chunks}</p></>}
-        <h3>文法のポイント</h3><p>{q.explanation?.grammar}</p>
-        <button style={active} onClick={next}>{index+1===queue.length?"結果を見る":"次の問題"}</button>
-      </div>}
-      <button style={button} onClick={stop}>いつでも終了</button>
-    </section>}
-    {done && <section style={box}><h2>終了</h2><p>正解 {count} / {total} 問</p><button style={button} onClick={stop}>範囲選択へ</button></section>}
-  </main>;
+      {summary && <section>
+        <h2>{summary.answered===summary.total?"結果":"ここまでの結果"}</h2>
+        <p className="kScore">正解 {summary.correct} / {summary.answered} 問</p>
+        <button className="kPrimary kFull" onClick={()=>setSummary(null)}>
+          {review?"間違えリストへ":"範囲選択へ"}</button>
+      </section>}
+    </main>
+  </div>;
 }
+
+const styles = `
+.kindai {background:#f5f7fb;min-height:100vh;margin:-8px;color:#182941;font:16px/1.65 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+.kindai * {box-sizing:border-box}
+.kindai main {max-width:760px;padding:16px clamp(12px,4vw,32px) 44px;margin:auto}
+.kindai section {background:white;border:1px solid #dbe4f1;border-radius:16px;padding:clamp(16px,4vw,26px);margin:14px 0;box-shadow:0 2px 4px #14325906}
+.kindai h1 {font-size:clamp(21px,5vw,28px);margin:16px 0 10px;line-height:1.4}
+.kindai h1 span,.kindai .kSolution strong {color:#1b55ae}
+.kindai h2 {font-size:18px;margin:0 0 10px}
+.kindai h3 {font-size:16px;margin:14px 0 4px}
+.kindai p {margin:5px 0 15px}
+.kindai button,.kindai select,.kindai input,.kindai textarea {background:white;color:#203956;min-height:44px;border:1px solid #bdcce0;border-radius:10px;padding:10px 13px;cursor:pointer;font:inherit;line-height:1.4;max-width:100%}
+.kindai button:disabled {cursor:default}
+.kindai button:not(:disabled):active {transform:translateY(1px)}
+.kindai :focus-visible {outline:3px solid #669cff;outline-offset:2px}
+.kindai select,.kindai input,.kindai textarea {width:100%;margin:4px 0 16px}
+.kindai input,.kindai textarea {cursor:text}
+.kindai fieldset {min-width:0;border:none;margin:0;padding:0}
+.kindai .kRow,.kindai .kActions,.kindai .kWords,.kindai .kChunks {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kindai .kRow {justify-content:space-between}
+.kindai .kBack,.kindai .kLink {font-size:14px;color:#2458a6;background:transparent;border:none;padding:2px 0}
+.kindai .kLink {width:100%;font-size:16px;min-height:34px}
+.kindai .kTag {font-size:13px;color:#21549d;background:#e3ecfb;border-radius:6px;padding:3px 9px}
+.kindai .kHint,.kindai .kMeta,.kindai .kReview {font-size:14px;color:#536680}
+.kindai .kHint {margin:10px 0 0}
+.kindai .kReview {border-top:1px solid #dae2ef;padding:11px 0 2px}
+.kindai .kReview button {padding:6px 10px}
+.kindai .kTabs {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 20px}
+.kindai .kTabs button {font-weight:700}
+.kindai .kTabs small {display:block;font-weight:500;font-size:13px;margin-top:3px}
+.kindai .kTabs [aria-pressed=true] {color:#194fbb;background:#edf4ff;border-color:#2663cb;box-shadow:inset 0 0 0 1px #2663cb}
+.kindai .kPrimary {background:#235fc9;color:white;border-color:#235fc9;min-height:48px;font-weight:650}
+.kindai .kFull {display:block;width:100%}
+.kindai .kEnd {margin-top:14px;font-size:14px}
+.kindai progress {width:100%;height:7px;accent-color:#2464cc;display:block;margin:9px 0 18px}
+.kindai .kEn {font-size:19px;line-height:1.6;margin:10px 0 20px}
+.kindai .kGap {color:#2658b8;border-bottom:2px solid #6598e2}
+.kindai .kChoices {display:grid;gap:9px}
+.kindai .kChoices button {text-align:left;min-height:50px;font-size:17px}
+.kindai .kChoices button span {font-size:14px;color:#526b8e;margin-right:8px}
+.kindai .kWords {margin:6px 0 18px}
+.kindai .kWords button {background:#f2f6fd;padding:9px 12px}
+.kindai .kWords :disabled,.kindai .kActions :disabled,.kindai .kBack:disabled,.kindai .kPrimary:disabled {opacity:.48}
+.kindai .kActions button {flex:1 0 auto}
+.kindai .kSolution {border-top:1px solid #dbe4f1;margin-top:20px;padding-top:14px}
+.kindai .kCorrect {background:#e3f7ed;border-color:#59b389;color:#0a6540}
+.kindai .kWrong {background:#fff1ed;border-color:#e59b90;color:#9e3526}
+.kindai .kOk {color:#006c41}
+.kindai .kNo,.kindai [role=alert] {color:#aa321f}
+.kindai .kSolution h2,.kindai .kScore {font-size:23px;font-weight:700}
+.kindai .kWhy {font-size:15px}
+.kindai .kChunks span {background:#eaf2ff;color:#163f83;border-radius:6px;padding:4px 9px}
+`;
