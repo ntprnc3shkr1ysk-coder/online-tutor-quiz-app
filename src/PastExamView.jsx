@@ -146,6 +146,9 @@ function topicOf(q){
 }
 const limits={[MC]:5*60000/8,[ORDER]:5*60000/4};
 const names={correct:"正解",wrong:"誤答",unknown:"わからない",timeout:"時間切れ",unseen:"未回答"};
+function Verdict({status,children}) {
+  return <span className="kVerdict" data-result={status}>{children ?? names[status]}</span>;
+}
 const statusOf=r=>!r?"unseen":r.exam_outcome||(r.is_correct?"correct":"wrong");
 const elapsed=r=>r?.exam_elapsed_ms==null?"":(r.exam_elapsed_ms/1000).toFixed(1)+"秒";
 function stamp(raw){
@@ -202,13 +205,13 @@ function Report({questions,records,close,reload,isTeacher}) {
     <b>該当 {visible.length}問</b>
     {visible.map(({q,logs,first,latest,topic})=><details key={q.id} className="kStat">
       <summary>{title(q)} ・ {logs.length}回<br/>
-        <span>初回：{names[first]}　直近：{names[latest]}</span></summary>
+        <span>初回：<Verdict status={first}/>　直近：<Verdict status={latest}/></span></summary>
       {(isTeacher||logs.length>0) && <>
         <b>{topic}</b><p style={{whiteSpace:"pre-wrap"}}>{q.question}</p>
         <p>{q.question_type===MC?choices(q).map((c,i)=>kana[i]+" "+c).join("　"):q.tokens.join(" / ")}</p>
       </>}
       {logs.map((r,i)=><div className="kStat" key={r.id||i}>
-        <b>{logs.length-i}回目 ・ {names[statusOf(r)]}　{elapsed(r)}</b><br/>{stamp(r.answered_at)}
+        <b>{logs.length-i}回目 ・ <Verdict status={statusOf(r)}/>　{elapsed(r)}</b><br/>{stamp(r.answered_at)}
         <br/>解答：{r.selected_choice||"―"}<br/>正解：{r.correct_answer||q.answer}
       </div>)}
     </details>)}
@@ -516,7 +519,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           picked={picked} setPicked={setPicked} onSubmit={()=>submit("")}/>}
         {!result && <button className="kFull kEnd" onClick={()=>submit("","unknown")}>わからない</button>}
         {result && <div className="kSolution">
-          <h2 className={result.correct?"kOk":"kNo"} role="status">{result.correct?"正解！":names[result.row.exam_outcome]}</h2>
+          <h2 role="status"><Verdict status={result.row.exam_outcome}>{result.correct?"正解！":names[result.row.exam_outcome]}</Verdict></h2>
           <h3>正解{q.question_type===MC?" ・ "+kana[choices(q).indexOf(q.answer)]+ "　"+q.answer:""}</h3>
           <p className="kEn" lang="en">{left}<strong>{q.answer}</strong>{right}</p>
           {q.explanation.translation && <p>{q.explanation.translation}</p>}
@@ -610,10 +613,12 @@ const styles = `
 .kindai .kWords :disabled,.kindai .kActions :disabled,.kindai .kBack:disabled,.kindai .kPrimary:disabled {opacity:.48}
 .kindai .kActions button {flex:1 0 auto}
 .kindai .kSolution {border-top:1px solid #dbe4f1;margin-top:20px;padding-top:14px}
-.kindai .kCorrect {background:#e3f7ed;border-color:#59b389;color:#0a6540}
-.kindai .kWrong {background:#fff1ed;border-color:#e59b90;color:#9e3526}
-.kindai .kOk {color:#006c41}
-.kindai .kNo,.kindai [role=alert] {color:#aa321f}
+.kindai .kVerdict {display:inline-block;white-space:nowrap;padding:2px 9px;margin:2px 0;border:1px solid #c6d0db;border-radius:7px;line-height:1.45;font-weight:700;color:#48586c;background:#f4f6f9}
+.kindai .kCorrect,.kindai .kVerdict[data-result="correct"] {background:#e5f1ff;border-color:#5596e5;color:#104c9a}
+.kindai .kWrong,.kindai .kVerdict[data-result="wrong"] {background:#ffe9ed;border-color:#e46a77;color:#a3152c}
+.kindai .kOk {color:#104c9a}
+.kindai .kNo {color:#a3152c}
+.kindai [role=alert] {color:#aa321f}
 .kindai .kSolution h2,.kindai .kScore {font-size:23px;font-weight:700}
 .kindai .kWhy {font-size:15px}
 .kindai .kChunks span {background:#eaf2ff;color:#163f83;border-radius:6px;padding:4px 9px}
