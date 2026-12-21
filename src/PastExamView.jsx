@@ -238,6 +238,167 @@ function Timer({deadline,expire}) {
   </div>;
 }
 
+const polarisLinks = {
+  "K23A0129-M13": {"ids":["PO054"],"partial":false,"topic":"With＋名詞で過去の仮定"},
+  "K23A0129-M15": {"ids":["PO292"],"partial":true,"topic":"noneと複数動詞／人数の区別"},
+  "K23A0129-M17": {"ids":["PO164改"],"partial":false,"topic":"visitの目的語となるwhich"},
+  "K23A0129-M18": {"ids":["PO147"],"partial":false,"topic":"Having＋過去分詞"},
+  "K23A0129-M19": {"ids":["PO111","PO336改"],"partial":true,"topic":"finish＋動名詞／別動詞"},
+  "K23A0129-R01": {"ids":["PO160改"],"partial":true,"topic":"目的格の省略／be to one's taste"},
+  "K23A0129-R02": {"ids":["PO309改"],"partial":true,"topic":"everyの単数扱い／other than"},
+  "K23A0129-R04": {"ids":["PO192改"],"partial":false,"topic":"倍数＋the＋数量名詞＋of"},
+  "K23B0211-M14": {"ids":["PO077改"],"partial":false,"topic":"現在完了の受動態"},
+  "K23B0211-M15": {"ids":["PO292"],"partial":true,"topic":"2人のneitherとnoneの区別"},
+  "K23B0211-M16": {"ids":["PO142"],"partial":false,"topic":"文頭の過去分詞の受動の意味"},
+  "K23B0211-M17": {"ids":["PO108"],"partial":false,"topic":"過去の習慣used to（本問では動詞省略）"},
+  "K23B0211-M19": {"ids":["PO262"],"partial":false,"topic":"譲歩の前置詞＋名詞と接続詞の区別"},
+  "K23B0211-M20": {"ids":["PO167"],"partial":false,"topic":"whatが節内で主語"},
+  "K23B0211-R01": {"ids":["PO134","PO122"],"partial":true,"topic":"with O on／difficulty in doing"},
+  "K23B0211-R02": {"ids":["PO124"],"partial":false,"topic":"There is no doing"},
+  "K23B0211-R03": {"ids":["PO360改"],"partial":false,"topic":"find it＋形容詞＋to do"},
+  "K23B0211-R04": {"ids":["PO206"],"partial":true,"topic":"間接疑問と受動態"},
+  "K23B0213-M13": {"ids":["PO115","PO147"],"partial":true,"topic":"前置詞後の完了受動の動名詞"},
+  "K23B0213-M14": {"ids":["PO157"],"partial":false,"topic":"whereの後ろに完全文"},
+  "K23B0213-M15": {"ids":["PO042"],"partial":true,"topic":"otherwiseで仮定を表す"},
+  "K23B0213-M16": {"ids":["PO233改"],"partial":false,"topic":"Little＋倒置"},
+  "K23B0213-M17": {"ids":["PO363改"],"partial":false,"topic":"keep O＋形容詞"},
+  "K23B0213-M19": {"ids":["PO351","PO365"],"partial":true,"topic":"want O＋過去分詞"},
+  "K23B0213-R01": {"ids":["PO360改","PO132"],"partial":true,"topic":"find it＋形容詞＋that節"},
+  "K23B0213-R02": {"ids":["PO233改","PO244"],"partial":true,"topic":"Not untilの前置と倒置"},
+  "K23B0213-R03": {"ids":["PO206"],"partial":true,"topic":"as to＋間接疑問"},
+  "K23B0213-R04": {"ids":["PO167"],"partial":false,"topic":"What節全体が主語"},
+  "K24A0128-M13": {"ids":["PO239","PO206"],"partial":true,"topic":"強調構文を間接疑問にする"},
+  "K24A0128-M15": {"ids":["PO236"],"partial":false,"topic":"so＋助動詞＋主語"},
+  "K24A0128-M16": {"ids":["PO233改"],"partial":false,"topic":"否定語前置による倒置"},
+  "K24A0128-M18": {"ids":["PO306","PO075改"],"partial":true,"topic":"割合の一致と受動態"},
+  "K24A0128-M19": {"ids":["PO024"],"partial":true,"topic":"must have＋過去分詞"},
+  "K24A0128-R01": {"ids":["PO317改"],"partial":false,"topic":"副詞＋enough＋to do"},
+  "K24A0128-R02": {"ids":["PO115","PO130"],"partial":true,"topic":"Besides beingと過去分詞の後置修飾"},
+  "K24A0128-R03": {"ids":["PO079"],"partial":true,"topic":"How come＋平叙語順／decide to"},
+  "K24A0128-R04": {"ids":["PO356"],"partial":true,"topic":"発見を表すfindの受動態＋doing"},
+  "K24B0211-M13": {"ids":["PO005"],"partial":false,"topic":"時・条件の副詞節で未来に現在形"},
+  "K24B0211-M15": {"ids":["PO077改"],"partial":true,"topic":"過去進行受動と完了受動の区別"},
+  "K24B0211-M17": {"ids":["PO159"],"partial":false,"topic":"所有格whose＋名詞"},
+  "K24B0211-M18": {"ids":["PO061改"],"partial":false,"topic":"It is time S＋過去形"},
+  "K24B0211-M19": {"ids":["PO276改","PO221"],"partial":true,"topic":"evidenceの不可算性とany"},
+  "K24B0211-M20": {"ids":["PO331"],"partial":false,"topic":"There was＋名詞＋現在分詞"},
+  "K24B0211-R02": {"ids":["PO160改"],"partial":false,"topic":"目的格の省略と前置詞の後置"},
+  "K24B0211-R03": {"ids":["PO035"],"partial":false,"topic":"had better not＋原形"},
+  "K24B0211-R04": {"ids":["PO262","PO115"],"partial":true,"topic":"despite＋動名詞"},
+  "K24B0213-M13": {"ids":["PO159"],"partial":false,"topic":"所有格whose＋名詞"},
+  "K24B0213-M14": {"ids":["PO206"],"partial":true,"topic":"discuss howの選択と間接疑問の語順"},
+  "K24B0213-M17": {"ids":["PO262"],"partial":true,"topic":"For all＋名詞の譲歩"},
+  "K24B0213-R01": {"ids":["PO115"],"partial":true,"topic":"good at doingの後置修飾"},
+  "K24B0213-R02": {"ids":["PO239","PO108"],"partial":true,"topic":"強調構文とused to／next door to where"},
+  "K24B0213-R04": {"ids":["PO291"],"partial":false,"topic":"比較対象をthose ofで置き換える"},
+  "K25A125-M13": {"ids":["PO017"],"partial":true,"topic":"since＋起点と期間の区別"},
+  "K25A125-M14": {"ids":["PO075改"],"partial":false,"topic":"beの後に受動の過去分詞"},
+  "K25A125-M16": {"ids":["PO367改","PO369"],"partial":false,"topic":"動詞＋人＋to do"},
+  "K25A125-M17": {"ids":["PO009"],"partial":false,"topic":"時・条件の副詞節で完了を表す現在完了"},
+  "K25A125-M19": {"ids":["PO157"],"partial":false,"topic":"抽象的な場面を表すwhere"},
+  "K25A125-M20": {"ids":["PO091改"],"partial":true,"topic":"結果の不定詞never to be heard from"},
+  "K25A125-R02": {"ids":["PO233改","PO244"],"partial":true,"topic":"Not untilの前置と倒置／occur to"},
+  "K25A125-R03": {"ids":["PO103"],"partial":true,"topic":"人の評価ofと完了不定詞"},
+  "K25A125-R04": {"ids":["PO313改"],"partial":false,"topic":"too＋形容詞＋a＋名詞"},
+  "K25A126-M14": {"ids":["PO358改"],"partial":true,"topic":"makeの受動態ではtoが必要"},
+  "K25A126-M15": {"ids":["PO173"],"partial":true,"topic":"however much＋動詞"},
+  "K25A126-M17": {"ids":["PO237改","PO238改"],"partial":false,"topic":"否定への同意neither＋倒置"},
+  "K25A126-M18": {"ids":["PO293"],"partial":true,"topic":"Almost allとMost"},
+  "K25A126-M19": {"ids":["PO159"],"partial":true,"topic":"名詞＋of whichによる所有"},
+  "K25A126-R01": {"ids":["PO142"],"partial":false,"topic":"過去分詞で始める受動の分詞構文"},
+  "K25A126-R02": {"ids":["PO130"],"partial":true,"topic":"work one's way out of／caused by"},
+  "K25A126-R03": {"ids":["PO115"],"partial":true,"topic":"with a view to doing"},
+  "K25A126-R04": {"ids":["PO163改"],"partial":true,"topic":"離れた先行詞とwhen"},
+  "K25B0211-M13": {"ids":["PO336改"],"partial":true,"topic":"enjoy＋受動の動名詞"},
+  "K25B0211-M14": {"ids":["PO263"],"partial":false,"topic":"unlessで条件を表す"},
+  "K25B0211-M15": {"ids":["PO179"],"partial":false,"topic":"not as＋原級＋as"},
+  "K25B0211-M18": {"ids":["PO054","PO042"],"partial":false,"topic":"With＋名詞と仮定法過去完了"},
+  "K25B0211-M20": {"ids":["PO173"],"partial":false,"topic":"however＝no matter how＋副詞"},
+  "K25B0211-R01": {"ids":["PO356","PO362"],"partial":true,"topic":"find oneself doing"},
+  "K25B0211-R02": {"ids":["PO355"],"partial":false,"topic":"hear＋人＋原形"},
+  "K25B0213-M13": {"ids":["PO262","PO259"],"partial":true,"topic":"逆接の等位接続詞yet"},
+  "K25B0213-M14": {"ids":["PO365","PO351"],"partial":false,"topic":"getまたはhave＋物＋過去分詞"},
+  "K25B0213-M15": {"ids":["PO306","PO137改"],"partial":true,"topic":"主語の中心と分詞修飾／was"},
+  "K25B0213-M16": {"ids":["PO236"],"partial":false,"topic":"so＋助動詞＋主語"},
+  "K25B0213-M17": {"ids":["PO118改"],"partial":false,"topic":"動名詞の意味上の主語"},
+  "K25B0213-M19": {"ids":["PO305"],"partial":false,"topic":"quite a few＋複数名詞"},
+  "K25B0213-R01": {"ids":["PO096"],"partial":false,"topic":"so kind as to do"},
+  "K25B0213-R02": {"ids":["PO349改"],"partial":false,"topic":"spare／save＋人＋the trouble of doing"},
+  "K25B0213-R03": {"ids":["PO239","PO167"],"partial":true,"topic":"whateverと強調構文"},
+  "K25B0213-R04": {"ids":["PO266"],"partial":false,"topic":"whether S V or notの名詞節"},
+};
+
+function PolarisPractice({link,supabase,isTeacher}) {
+  const dialog=React.useRef(null);
+  const [items,setItems]=useState([]);
+  const [index,setIndex]=useState(0);
+  const [answers,setAnswers]=useState({});
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const item=items[index];
+  const selected=answers[item?.id];
+  async function open(){
+    dialog.current.showModal();
+    if(items.length||busy)return;
+    setBusy(true);setError("");
+    try {
+      const {data,error}=await supabase.from("questions")
+        .select("id,question,choice1,choice2,choice3,choice4,answer,unit")
+        .is("exam_set",null).in("id",link.ids);
+      if(error)throw error;
+      const list=link.ids.map(id=>data.find(q=>q.id===id))
+        .filter(q=>q && q.answer && choices(q).includes(q.answer))
+        .map(q=>({...q,options:shuffle(choices(q))}));
+      if(!list.length)throw Error();
+      setItems(list);
+    } catch {
+      setError("類題を読み込めませんでした。閉じてもう一度お試しください。");
+    } finally {setBusy(false);}
+  }
+  async function answer(choice){
+    if(busy||selected)return;
+    setAnswers(prev=>({...prev,[item.id]:choice}));
+    if(isTeacher)return;
+    setBusy(true);
+    try {
+      const {error}=await supabase.from("answer_logs").insert({
+        question_id:item.id,selected_choice:choice,correct_answer:item.answer,
+        is_correct:choice===item.answer,unit:item.unit||"未分類"
+      });
+      if(error)throw error;
+    } catch {
+      setError("ポラリスの履歴に保存できませんでした。");
+    } finally {setBusy(false);}
+  }
+  return <div className="kRelated">
+    <b>{link.partial?"関連する基礎練習":"同じ解き方の練習"}</b>
+    <div>{link.topic}</div>
+    <button className="kFull" onClick={open}>ポラリスの類題を解いてみる</button>
+    <dialog ref={dialog} aria-label="ポラリスの類題" className="kPolaris">
+      <div className="kRow"><b>ポラリスの類題</b>
+        <button onClick={()=>dialog.current.close()}>過去問に戻る</button>
+      </div>
+      {busy && <p role="status">{item?"保存中…":"読み込み中…"}</p>}
+      {error && <p role="alert">{error}</p>}
+      {item && <>
+        <p className="kHint">{item.id} ・ {index+1} / {items.length}</p>
+        <p className="kEn" lang="en">{item.question}</p>
+        <div className="kChoices">{item.options.map((c,i)=>
+          <button key={i} disabled={!!selected||busy} onClick={()=>answer(c)}
+            className={!selected?"":c===item.answer?"kCorrect":c===selected?"kWrong":""}>
+            <span>{kana[i]}</span>{c}{selected && (c===item.answer?" ○":c===selected?" ×":"")}
+          </button>)}</div>
+        {selected && <>
+          <p role="status"><Verdict status={selected===item.answer?"correct":"wrong"}/>　正解：{item.answer}</p>
+          {index+1<items.length && <button className="kFull" disabled={busy}
+            onClick={()=>{setError("");setIndex(index+1);dialog.current.scrollTop=0;}}>次の類題</button>}
+          <button className="kPrimary kFull" onClick={()=>dialog.current.close()}>元の解説に戻る</button>
+        </>}
+      </>}
+    </dialog>
+  </div>;
+}
+
 function WordBuilder({q,order,picked,setPicked,onSubmit}) {
   const [groups,setGroups]=useState([]);
   const [draft,setDraft]=useState(null);
@@ -535,6 +696,8 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
               <span key={i}>{part}</span>)}</p>
           </>}
           <h3>文法のポイント</h3><p>{q.explanation.grammar}</p>
+          {!result.correct && polarisLinks[q.id] && <PolarisPractice key={q.id}
+            link={polarisLinks[q.id]} supabase={supabase} isTeacher={isTeacher}/>}
           {saving && <small>解答を保存中…</small>}
           {error && <div role="alert">{error}<button onClick={()=>saveLog(result.row)}>再保存</button></div>}
           <button className="kPrimary kFull" disabled={saving||!!error} onClick={next}>
@@ -598,6 +761,12 @@ const styles = `
 .kindai progress {width:100%;height:7px;accent-color:#2464cc;display:block;margin:9px 0 18px}
 .kindai .kEn {font-size:19px;line-height:1.6;margin:10px 0 20px}
 .kindai .kGap {color:#2658b8;border-bottom:2px solid #6598e2}
+.kindai .kRelated {background:#f1f6ff;border:1px solid #c9dcf9;border-radius:12px;padding:14px;margin:18px 0}
+.kindai .kRelated>.kFull {color:#174f9f;border-color:#729ed7;font-weight:700}
+.kindai .kRelated .kFull {margin-top:10px}
+.kindai .kPolaris {width:min(500px,94vw);box-sizing:border-box;max-height:90dvh;overscroll-behavior:contain;border:none;border-radius:16px;color:#182941;padding:18px}
+.kindai .kPolaris::backdrop {background:#11294a99}
+.kindai .kPolaris .kRow {justify-content:space-between}
 .kindai .kChoices {display:grid;gap:9px}
 .kindai .kChoices button {text-align:left;min-height:50px;font-size:17px}
 .kindai .kChoices button span {font-size:14px;color:#526b8e;margin-right:8px}
