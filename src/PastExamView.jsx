@@ -321,6 +321,7 @@ const polarisLinks = {
   "K25B0213-M15": {"ids":["PO306","PO137改"],"partial":true,"topic":"主語の中心と分詞修飾／was"},
   "K25B0213-M16": {"ids":["PO236"],"partial":false,"topic":"so＋助動詞＋主語"},
   "K25B0213-M17": {"ids":["PO118改"],"partial":false,"topic":"動名詞の意味上の主語"},
+  "K25B0213-M18": {"ids":["PO083","PO084"],"partial":true,"topic":"be to do の基本形と受動態（be to be＋過去分詞）"},
   "K25B0213-M19": {"ids":["PO305"],"partial":false,"topic":"quite a few＋複数名詞"},
   "K25B0213-R01": {"ids":["PO096"],"partial":false,"topic":"so kind as to do"},
   "K25B0213-R02": {"ids":["PO349改"],"partial":false,"topic":"spare／save＋人＋the trouble of doing"},
@@ -684,7 +685,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           <h3>正解{q.question_type===MC?" ・ "+kana[choices(q).indexOf(q.answer)]+ "　"+q.answer:""}</h3>
           <p className="kEn" lang="en">{left}<strong>{q.answer}</strong>{right}</p>
           {q.explanation.translation && <p>{q.explanation.translation}</p>}
-          <h3>考え方</h3><p>{q.explanation.reason}</p>
+          <h3>考え方</h3><p style={{whiteSpace:"pre-line"}}>{q.explanation.reason}</p>
           {q.question_type===MC ? <>
             <h3>選択肢の解説</h3>
             {choices(q).map((c,i)=><p className="kWhy" key={i}>
