@@ -7,6 +7,8 @@ const choices = q => [q.choice1, q.choice2, q.choice3, q.choice4];
 const label = code => code.replace(/^(\d{4})([AB])0(\d)(\d\d)$/, "$1年度 前期$2　$3月$4日");
 const sortNumber = (a,b) => a.exam_number.localeCompare(b.exam_number, "ja", {numeric:true});
 const join = tokens => tokens.join(" ").replace(/\s+([,.;:!?])/g, "$1");
+// Commas are punctuation in the completed sentence, not sortable words.
+const arrangementWords = tokens => join(tokens.map(t=>t.replace(/[,;:!?]/g, "").trim()));
 const prompt = q => q.question.split("\n").at(-1).replace(/\s+/g," ").replace(/ ([,.;:!?])/g,"$1");
 const title = q => label(q.exam_set) + " ・ " + (q.question_type === MC ? "問" : "") + q.exam_number;
 
@@ -208,7 +210,7 @@ function Report({questions,records,close,reload,isTeacher}) {
         <span>初回：<Verdict status={first}/>　直近：<Verdict status={latest}/></span></summary>
       {(isTeacher||logs.length>0) && <>
         <b>{topic}</b><p style={{whiteSpace:"pre-wrap"}}>{q.question}</p>
-        <p>{q.question_type===MC?choices(q).map((c,i)=>kana[i]+" "+c).join("　"):q.tokens.join(" / ")}</p>
+        <p>{q.question_type===MC?choices(q).map((c,i)=>kana[i]+" "+c).join("　"):q.tokens.map(t=>arrangementWords([t])).join(" / ")}</p>
       </>}
       {logs.map((r,i)=><div className="kStat" key={r.id||i}>
         <b>{logs.length-i}回目 ・ <Verdict status={statusOf(r)}/>　{elapsed(r)}</b><br/>{stamp(r.answered_at)}
@@ -402,7 +404,7 @@ function PolarisPractice({link,supabase,isTeacher}) {
 function WordBuilder({q,order,picked,setPicked,onSubmit}) {
   const [groups,setGroups]=useState([]);
   const [draft,setDraft]=useState(null);
-  const words=ids=>join(ids.map(i=>q.tokens[i]));
+  const words=ids=>arrangementWords(ids.map(i=>q.tokens[i]));
   // Keep token identities even when the same word occurs twice.
   const blocks=order.flatMap(({i})=>{
     const group=groups.find(g=>g.includes(i));
@@ -678,7 +680,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
         {!random && !retryMode && <progress value={index+Number(!!result)} max={queue.length} aria-label="解答数" />}
         {q.question_type===ORDER && <p>{q.question.split("\n").slice(0,-1).join(" ")}</p>}
         <p className="kEn" lang="en">{left}<b className="kGap">{q.question_type===ORDER && picked.length?
-          join(picked.map(i=>q.tokens[i]))+(picked.length<order.length?" ____":""):"____"}</b>{right}</p>
+          arrangementWords(picked.map(i=>q.tokens[i]))+(picked.length<order.length?" ____":""):"____"}</b>{right}</p>
         {q.question_type===MC ? <div className="kChoices">
           {choices(q).map((c,i)=>
             <button key={i} disabled={!!result} onClick={()=>submit(c)}
