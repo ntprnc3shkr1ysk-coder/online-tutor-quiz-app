@@ -279,7 +279,6 @@ const polarisLinks = {
   "K24A0128-R03": {"ids":["PO079"],"partial":true,"topic":"How come＋平叙語順／decide to"},
   "K24A0128-R04": {"ids":["PO356"],"partial":true,"topic":"発見を表すfindの受動態＋doing"},
   "K24B0211-M13": {"ids":["PO005"],"partial":false,"topic":"時・条件の副詞節で未来に現在形"},
-  "K24B0211-M15": {"ids":["PO077改"],"partial":true,"topic":"過去進行受動と完了受動の区別"},
   "K24B0211-M17": {"ids":["PO159"],"partial":false,"topic":"所有格whose＋名詞"},
   "K24B0211-M18": {"ids":["PO061改"],"partial":false,"topic":"It is time S＋過去形"},
   "K24B0211-M19": {"ids":["PO276改","PO221"],"partial":true,"topic":"evidenceの不可算性とany"},
