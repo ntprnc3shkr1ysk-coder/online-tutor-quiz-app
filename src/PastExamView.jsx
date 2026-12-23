@@ -299,7 +299,6 @@ const polarisLinks = {
   "K25A125-M17": {"ids":["PO009"],"partial":false,"topic":"時・条件の副詞節で完了を表す現在完了"},
   "K25A125-M20": {"ids":["PO091改"],"partial":true,"topic":"結果の不定詞never to be heard from"},
   "K25A125-R02": {"ids":["PO233改","PO244"],"partial":true,"topic":"Not untilの前置と倒置／occur to"},
-  "K25A125-R03": {"ids":["PO103"],"partial":true,"topic":"人の評価ofと完了不定詞"},
   "K25A125-R04": {"ids":["PO313改"],"partial":false,"topic":"too＋形容詞＋a＋名詞"},
   "K25A126-M14": {"ids":["PO358改"],"partial":true,"topic":"makeの受動態ではtoが必要"},
   "K25A126-M15": {"ids":["PO173"],"partial":true,"topic":"however much＋動詞"},
