@@ -295,7 +295,6 @@ const polarisLinks = {
   "K25A125-M14": {"ids":["PO075改"],"partial":false,"topic":"beの後に受動の過去分詞"},
   "K25A125-M16": {"ids":["PO367改","PO369"],"partial":false,"topic":"動詞＋人＋to do"},
   "K25A125-M17": {"ids":["PO009"],"partial":false,"topic":"時・条件の副詞節で完了を表す現在完了"},
-  "K25A125-M19": {"ids":["PO157"],"partial":false,"topic":"抽象的な場面を表すwhere"},
   "K25A125-M20": {"ids":["PO091改"],"partial":true,"topic":"結果の不定詞never to be heard from"},
   "K25A125-R02": {"ids":["PO233改","PO244"],"partial":true,"topic":"Not untilの前置と倒置／occur to"},
   "K25A125-R03": {"ids":["PO103"],"partial":true,"topic":"人の評価ofと完了不定詞"},
