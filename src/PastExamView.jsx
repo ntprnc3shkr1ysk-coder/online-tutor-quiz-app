@@ -273,7 +273,6 @@ const polarisLinks = {
   "K24A0128-M15": {"ids":["PO236"],"partial":false,"topic":"so＋助動詞＋主語"},
   "K24A0128-M16": {"ids":["PO233改"],"partial":false,"topic":"否定語前置による倒置"},
   "K24A0128-M18": {"ids":["PO306","PO075改"],"partial":true,"topic":"割合の一致と受動態"},
-  "K24A0128-M19": {"ids":["PO024"],"partial":true,"topic":"must have＋過去分詞"},
   "K24A0128-R01": {"ids":["PO317改"],"partial":false,"topic":"副詞＋enough＋to do"},
   "K24A0128-R02": {"ids":["PO115","PO130"],"partial":true,"topic":"Besides beingと過去分詞の後置修飾"},
   "K24A0128-R03": {"ids":["PO079"],"partial":true,"topic":"How come＋平叙語順／decide to"},
