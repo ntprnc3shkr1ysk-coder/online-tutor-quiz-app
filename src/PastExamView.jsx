@@ -288,7 +288,6 @@ const polarisLinks = {
   "K24B0211-R03": {"ids":["PO035"],"partial":false,"topic":"had better not＋原形"},
   "K24B0211-R04": {"ids":["PO262","PO115"],"partial":true,"topic":"despite＋動名詞"},
   "K24B0213-M13": {"ids":["PO159"],"partial":false,"topic":"所有格whose＋名詞"},
-  "K24B0213-M14": {"ids":["PO206"],"partial":true,"topic":"discuss howの選択と間接疑問の語順"},
   "K24B0213-M17": {"ids":["PO262"],"partial":true,"topic":"For all＋名詞の譲歩"},
   "K24B0213-R01": {"ids":["PO115"],"partial":true,"topic":"good at doingの後置修飾"},
   "K24B0213-R02": {"ids":["PO239","PO108"],"partial":true,"topic":"強調構文とused to／next door to where"},
