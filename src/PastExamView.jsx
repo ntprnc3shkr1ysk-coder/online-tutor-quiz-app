@@ -285,7 +285,6 @@ const polarisLinks = {
   "K24B0211-M20": {"ids":["PO331"],"partial":false,"topic":"There was＋名詞＋現在分詞"},
   "K24B0211-R02": {"ids":["PO160改"],"partial":false,"topic":"目的格の省略と前置詞の後置"},
   "K24B0211-R03": {"ids":["PO035"],"partial":false,"topic":"had better not＋原形"},
-  "K24B0211-R04": {"ids":["PO262","PO115"],"partial":true,"topic":"despite＋動名詞"},
   "K24B0213-M13": {"ids":["PO159"],"partial":false,"topic":"所有格whose＋名詞"},
   "K24B0213-R04": {"ids":["PO291"],"partial":false,"topic":"比較対象をthose ofで置き換える"},
   "K25A125-M13": {"ids":["PO017"],"partial":true,"topic":"since＋起点と期間の区別"},
