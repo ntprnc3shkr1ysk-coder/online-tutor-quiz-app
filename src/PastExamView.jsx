@@ -590,6 +590,17 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
   const en=q?prompt(q):"";
   const [left,right]=en.split("____");
   const caption=isTeacher?"先生用・試し解き":"生徒用";
+  const correctNav=React.useRef(null);
+  useEffect(()=>{
+    if (result?.correct) correctNav.current?.scrollIntoView({block:"nearest"});
+  },[result]);
+  const navigation=result && <>
+      {saving && <small>解答を保存中…</small>}
+      {error && <div role="alert">{error}<button onClick={()=>saveLog(result.row)}>再保存</button></div>}
+      <button className="kPrimary kFull" disabled={saving||!!error} onClick={next}>
+        {!random && index+1===queue.length?"結果を見る":"次の問題"}
+      </button>
+  </>;
   return <div className="kindai">
     <style>{styles}</style>
     <main>
@@ -682,6 +693,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
         {!result && <button className="kFull kEnd" onClick={()=>submit("","unknown")}>わからない</button>}
         {result && <div className="kSolution">
           <h2 role="status"><Verdict status={result.row.exam_outcome}>{result.correct?"正解！":names[result.row.exam_outcome]}</Verdict></h2>
+          {result.correct && <div ref={correctNav}>{navigation}</div>}
           <h3>正解{q.question_type===MC?" ・ "+kana[choices(q).indexOf(q.answer)]+ "　"+q.answer:""}</h3>
           <p className="kEn" lang="en">{left}<strong>{q.answer}</strong>{right}</p>
           {q.explanation.translation && <p>{q.explanation.translation}</p>}
@@ -699,11 +711,7 @@ export default function PastExamView({supabase, onBack, isTeacher}) {
           <h3>文法のポイント</h3><p>{q.explanation.grammar}</p>
           {!result.correct && polarisLinks[q.id] && <PolarisPractice key={q.id}
             link={polarisLinks[q.id]} supabase={supabase} isTeacher={isTeacher}/>}
-          {saving && <small>解答を保存中…</small>}
-          {error && <div role="alert">{error}<button onClick={()=>saveLog(result.row)}>再保存</button></div>}
-          <button className="kPrimary kFull" disabled={saving||!!error} onClick={next}>
-            {!random && index+1===queue.length?"結果を見る":"次の問題"}
-          </button>
+          {!result.correct && navigation}
         </div>}
         <button className="kFull kEnd" onClick={finish} disabled={saving||!!error}>ここで終了</button>
       </section>}
