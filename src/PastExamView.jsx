@@ -288,7 +288,6 @@ const polarisLinks = {
   "K24B0211-R03": {"ids":["PO035"],"partial":false,"topic":"had better not＋原形"},
   "K24B0211-R04": {"ids":["PO262","PO115"],"partial":true,"topic":"despite＋動名詞"},
   "K24B0213-M13": {"ids":["PO159"],"partial":false,"topic":"所有格whose＋名詞"},
-  "K24B0213-R02": {"ids":["PO239","PO108"],"partial":true,"topic":"強調構文とused to／next door to where"},
   "K24B0213-R04": {"ids":["PO291"],"partial":false,"topic":"比較対象をthose ofで置き換える"},
   "K25A125-M13": {"ids":["PO017"],"partial":true,"topic":"since＋起点と期間の区別"},
   "K25A125-M14": {"ids":["PO075改"],"partial":false,"topic":"beの後に受動の過去分詞"},
