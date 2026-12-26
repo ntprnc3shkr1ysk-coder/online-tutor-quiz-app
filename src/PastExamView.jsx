@@ -249,7 +249,6 @@ const polarisLinks = {
   "K23A0129-R01": {"ids":["PO160改"],"partial":true,"topic":"目的格の省略／be to one's taste"},
   "K23A0129-R02": {"ids":["PO309改"],"partial":true,"topic":"everyの単数扱い／other than"},
   "K23A0129-R04": {"ids":["PO192改"],"partial":false,"topic":"倍数＋the＋数量名詞＋of"},
-  "K23B0211-M14": {"ids":["PO077改"],"partial":false,"topic":"現在完了の受動態"},
   "K23B0211-M15": {"ids":["PO292"],"partial":true,"topic":"2人のneitherとnoneの区別"},
   "K23B0211-M16": {"ids":["PO142"],"partial":false,"topic":"文頭の過去分詞の受動の意味"},
   "K23B0211-M17": {"ids":["PO108"],"partial":false,"topic":"過去の習慣used to（本問では動詞省略）"},
