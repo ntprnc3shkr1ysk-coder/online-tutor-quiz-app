@@ -257,7 +257,6 @@ const polarisLinks = {
   "K23B0211-R01": {"ids":["PO134","PO122"],"partial":true,"topic":"with O on／difficulty in doing"},
   "K23B0211-R02": {"ids":["PO124"],"partial":false,"topic":"There is no doing"},
   "K23B0211-R03": {"ids":["PO360改"],"partial":false,"topic":"find it＋形容詞＋to do"},
-  "K23B0211-R04": {"ids":["PO206"],"partial":true,"topic":"間接疑問と受動態"},
   "K23B0213-M13": {"ids":["PO115","PO147"],"partial":true,"topic":"前置詞後の完了受動の動名詞"},
   "K23B0213-M14": {"ids":["PO157"],"partial":false,"topic":"whereの後ろに完全文"},
   "K23B0213-M15": {"ids":["PO042"],"partial":true,"topic":"otherwiseで仮定を表す"},
