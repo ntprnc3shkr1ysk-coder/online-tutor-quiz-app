@@ -267,7 +267,6 @@ const polarisLinks = {
   "K23B0213-M19": {"ids":["PO351","PO365"],"partial":true,"topic":"want O＋過去分詞"},
   "K23B0213-R01": {"ids":["PO360改","PO132"],"partial":true,"topic":"find it＋形容詞＋that節"},
   "K23B0213-R02": {"ids":["PO233改","PO244"],"partial":true,"topic":"Not untilの前置と倒置"},
-  "K23B0213-R03": {"ids":["PO206"],"partial":true,"topic":"as to＋間接疑問"},
   "K23B0213-R04": {"ids":["PO167"],"partial":false,"topic":"What節全体が主語"},
   "K24A0128-M13": {"ids":["PO239","PO206"],"partial":true,"topic":"強調構文を間接疑問にする"},
   "K24A0128-M15": {"ids":["PO236"],"partial":false,"topic":"so＋助動詞＋主語"},
