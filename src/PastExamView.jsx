@@ -246,7 +246,6 @@ const polarisLinks = {
   "K23A0129-M18": {"ids":["PO147"],"partial":false,"topic":"Having＋過去分詞"},
   "K23A0129-M19": {"ids":["PO111","PO336改"],"partial":true,"topic":"finish＋動名詞／別動詞"},
   "K23A0129-R01": {"ids":["PO160改"],"partial":true,"topic":"目的格の省略／be to one's taste"},
-  "K23A0129-R02": {"ids":["PO309改"],"partial":true,"topic":"everyの単数扱い／other than"},
   "K23A0129-R04": {"ids":["PO192改"],"partial":false,"topic":"倍数＋the＋数量名詞＋of"},
   "K23B0211-M15": {"ids":["PO292"],"partial":true,"topic":"2人のneitherとnoneの区別"},
   "K23B0211-M16": {"ids":["PO142"],"partial":false,"topic":"文頭の過去分詞の受動の意味"},
