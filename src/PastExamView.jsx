@@ -242,7 +242,6 @@ function Timer({deadline,expire}) {
 
 const polarisLinks = {
   "K23A0129-M13": {"ids":["PO054"],"partial":false,"topic":"With＋名詞で過去の仮定"},
-  "K23A0129-M15": {"ids":["PO292"],"partial":true,"topic":"noneと複数動詞／人数の区別"},
   "K23A0129-M17": {"ids":["PO164改"],"partial":false,"topic":"visitの目的語となるwhich"},
   "K23A0129-M18": {"ids":["PO147"],"partial":false,"topic":"Having＋過去分詞"},
   "K23A0129-M19": {"ids":["PO111","PO336改"],"partial":true,"topic":"finish＋動名詞／別動詞"},
